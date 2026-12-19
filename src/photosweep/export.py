@@ -1,0 +1,287 @@
+"""Quota planning, exclusive local copies and independent destination verification."""
+
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import unicodedata
+from collections import Counter
+from dataclasses import dataclass
+from pathlib import Path
+from uuid import uuid4
+
+from .content import BLOCK, Reader, digest, regular
+from .scanner import KINDS, Media, linked
+from .timeline import safe_name
+
+
+@dataclass(frozen=True)
+class Account:
+    label: str
+    folder: Path
+    capacity: int
+
+
+@dataclass(frozen=True, slots=True)
+class File:
+    item: Media
+    relative: str
+    date: str
+    status: str
+
+
+@dataclass(frozen=True)
+class Batch:
+    account: Account
+    root: Path
+    files: tuple[File, ...]
+
+    @property
+    def size(self):
+        return sum(f.item.size for f in self.files)
+
+
+def collection(items, entries, utc=False):
+    """Snapshot the Timeline choices. Without recovery, use a flat collection."""
+    if entries:
+        return [File(row.item, row.destination,
+                     row.selected.display(utc) if row.selected else "", row.status)
+                for row in sorted(entries, key=lambda r: (r.destination, r.item.path))]
+    files = []
+    used = set()
+    counters = {}
+    for item in sorted(items, key=lambda m: (m.path, m.zip_offset or 0)):
+        name = Path(safe_name(item.path))
+        stem, ext = name.stem[:100], name.suffix
+        base = key(stem + ext)
+        number = counters.get(base, 1)
+        while True:
+            suffix = "" if number == 1 else f" ({number})"
+            target = f"{stem}{suffix}{ext}"
+            number += 1
+            if key(target) not in used:
+                break
+        counters[base] = number
+        used.add(key(target))
+        files.append(File(item, target, "", "Unchecked"))
+    return files
+
+
+def key(value):
+    return unicodedata.normalize("NFC", value).casefold()
+
+
+def distribute(files, accounts):
+    if not accounts or not files:
+        raise ValueError("Select files and add at least one account.")
+    if any(a.capacity <= 0 or not a.label.strip() for a in accounts):
+        raise ValueError("Each account needs a label and a positive available capacity.")
+    if len({key(a.label.strip()) for a in accounts}) != len(accounts):
+        raise ValueError("Choose distinct account labels.")
+    if sum(f.item.size for f in files) > sum(a.capacity for a in accounts):
+        raise ValueError("Total capacity is too small. Add space or exclude files.")
+    # Try balanced placement first. Best-fit can resolve some fragmented allocations.
+    ordered = sorted(files, key=lambda f: -f.item.size)
+    for balanced in (True, False):
+        left = [a.capacity for a in accounts]
+        groups = [[] for _ in accounts]
+        for f in ordered:
+            options = [i for i, remaining in enumerate(left) if remaining >= f.item.size]
+            if not options:
+                break
+            if balanced:
+                index = min(options, key=lambda i: (1 - left[i] / accounts[i].capacity,
+                                                    len(groups[i]), -left[i]))
+            else:
+                index = min(options, key=lambda i: left[i])
+            groups[index].append(f)
+            left[index] -= f.item.size
+        else:
+            token = uuid4().hex[:10]
+            return tuple(Batch(a, a.folder / f"PhotoSweep-{token}-{i+1:02}-{safe_name(a.label)[:32]}",
+                               tuple(sorted(groups[i], key=lambda f: f.relative)))
+                         for i, a in enumerate(accounts))
+    raise ValueError("No whole-file allocation found. Increase an account's space or exclude files.")
+
+
+def directory(path):
+    if not path.is_absolute() or ".." in path.parts or path.drive.startswith("\\\\"):
+        raise ValueError("Choose an absolute local directory.")
+    for parent in (*reversed(path.parents), path):
+        info = parent.lstat()
+        if linked(info) or not stat.S_ISDIR(info.st_mode):
+            raise ValueError("Linked or invalid output folder.")
+
+
+def validate_relative(value):
+    parts = value.split("/")
+    if (not 1 <= len(parts) <= 4 or any(not part or safe_name(part) != part for part in parts)
+            or any(not re.fullmatch(r"[0-9]{2,4}|Undated", part) for part in parts[:-1])
+            or Path(parts[-1]).suffix.lower() not in KINDS):
+        raise ValueError("Unsafe media path in export.")
+    return Path(*parts)
+
+
+def preflight(batches, sources):
+    required = Counter()
+    volumes = {}
+    seen = set()
+    inputs = [s.resolve(strict=True) for s in sources]
+    for batch in batches:
+        if not batch.files:
+            continue
+        folder = batch.account.folder
+        directory(folder)
+        resolved = folder.resolve(strict=True)
+        if any(resolved == root or root in resolved.parents for root in inputs):
+            raise ValueError("Choose an output folder outside every input folder.")
+        if batch.root.parent != folder or safe_name(batch.root.name) != batch.root.name:
+            raise ValueError("Invalid export root.")
+        if os.path.lexists(batch.root) or os.path.lexists(staging(batch)):
+            raise FileExistsError("Output already exists. Build a new preview.")
+        if batch.size > batch.account.capacity:
+            raise ValueError("Account capacity exceeded.")
+        names = set()
+        for f in batch.files:
+            validate_relative(f.relative)
+            if key(f.relative) in names or f.item in seen:
+                raise ValueError("Repeated media or conflicting output paths.")
+            names.add(key(f.relative))
+            seen.add(f.item)
+        device = folder.stat().st_dev
+        volumes[device] = folder
+        required[device] += batch.size + 4096 * (len(batch.files) + 1)
+    if not seen:
+        raise ValueError("No media selected.")
+    for device, folder in volumes.items():
+        if shutil.disk_usage(folder).free < required[device]:
+            raise ValueError(f"Insufficient free disk space at {folder}.")
+
+
+def staging(batch):
+    return batch.root.with_name(batch.root.name + ".incomplete")
+
+
+def destination(root, relative):
+    path = validate_relative(relative)
+    parent = root
+    for component in ["Media", *path.parts[:-1]]:
+        parent = parent / component
+        parent.mkdir(exist_ok=True)
+        directory(parent)
+    return parent / path.name
+
+
+def copy_file(reader, item, target, check):
+    expected = hashlib.sha256()
+    count = 0
+    with reader.open(item) as stream, target.open("xb") as output:
+        while True:
+            check()
+            block = stream.read(BLOCK)
+            if not block:
+                break
+            count += len(block)
+            if count > item.size:
+                raise ValueError("Source size changed.")
+            expected.update(block)
+            output.write(block)
+        if count != item.size:
+            raise ValueError("Short source read.")
+        output.flush()
+        os.fsync(output.fileno())
+    return expected.hexdigest()
+
+
+def check_contents(folder, listed, check):
+    """Reject unexpected files and links without traversing them."""
+    directory(folder)
+    pending = [folder]
+    count = 0
+    while pending:
+        current = pending.pop()
+        directory(current)
+        with os.scandir(current) as entries:
+            for entry in entries:
+                check()
+                path = Path(entry.path)
+                info = entry.stat(follow_symlinks=False)
+                if linked(info):
+                    raise ValueError("Unexpected link in exported media.")
+                if stat.S_ISDIR(info.st_mode):
+                    pending.append(path)
+                elif stat.S_ISREG(info.st_mode) and key(path.relative_to(folder).as_posix()) in listed:
+                    count += 1
+                else:
+                    raise ValueError(f"Unexpected file in exported media · {entry.name}")
+    if count != len(listed):
+        raise ValueError("Export file count differs from the manifest.")
+
+
+def verify(root, check, progress, expected=None):
+    """Reopen and hash every listed media file. Treat manifest paths as untrusted."""
+    directory(root)
+    manifest = root / "manifest.jsonl"
+    regular(manifest)
+    seen = set()
+    with Reader() as reader, manifest.open("r", encoding="utf-8") as stream:
+        header = json.loads(stream.readline())
+        count = header.get("count")
+        if header.get("format") != "PhotoSweep/1" or type(count) is not int or count <= 0:
+            raise ValueError("Invalid PhotoSweep manifest.")
+        for number, line in enumerate(stream, 1):
+            check()
+            record = json.loads(line)
+            relative = record["path"]
+            if expected is not None and expected.get(relative) != record:
+                raise ValueError("Manifest differs from the source checksums.")
+            path = root / "Media" / validate_relative(relative)
+            if key(relative) in seen or number > count:
+                raise ValueError("Unexpected manifest entry.")
+            seen.add(key(relative))
+            progress(f"Verifying {number:,} of {count:,} · {root.name}")
+            item = Media(str(path), KINDS[path.suffix.lower()], record["bytes"])
+            if digest(reader, item, check).hex() != record["sha256"]:
+                raise ValueError(f"Checksum mismatch · {relative}")
+    if len(seen) != count or (expected is not None and len(expected) != count):
+        raise ValueError("Incomplete manifest.")
+    check_contents(root / "Media", seen, check)
+    return count
+
+
+def export(batches, sources, check, progress):
+    check()
+    preflight(batches, sources)
+    active = [b for b in batches if b.files]
+    with Reader() as reader:
+        for batch in active:
+            check()
+            directory(batch.account.folder)
+            stage = staging(batch)
+            expected = {}
+            stage.mkdir()
+            directory(stage)
+            with (stage / "manifest.jsonl").open("x", encoding="utf-8") as stream:
+                count = len(batch.files)
+                stream.write(json.dumps({"format": "PhotoSweep/1", "count": count}) + "\n")
+                for number, f in enumerate(batch.files, 1):
+                    check()
+                    progress(f"Copying {number:,} of {count:,} · {batch.account.label}")
+                    target = destination(stage, f.relative)
+                    checksum = copy_file(reader, f.item, target, check)
+                    record = {"path": f.relative, "bytes": f.item.size, "sha256": checksum,
+                              "date": f.date, "status": f.status}
+                    expected[f.relative] = record
+                    stream.write(json.dumps(record) + "\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            verify(stage, check, progress, expected)
+    check()
+    for batch in active:
+        directory(staging(batch))
+        if os.path.lexists(batch.root):
+            raise FileExistsError("Output already exists. Verified staging folder retained.")
+        staging(batch).rename(batch.root)
+    return tuple(batch.root for batch in active)
