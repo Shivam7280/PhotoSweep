@@ -1,8 +1,33 @@
-# Third-party review · 0.8.0
+# Windows distribution review for 0.8.1
 
-**Release decision: prepare a source-only release. Hold the Windows binaries.** PhotoSweep's own code and synthetic classifier are GPL-3.0-only. That choice does not relicense third-party components. The source archive contains the project, model, build recipe and reference license texts. It does not bundle Python wheels, a compiler, a frozen application or third-party source trees.
+**Private Python candidate.** The 0.8.1 installer distributes PhotoSweep source, the synthetic classifier, a trainer, project documentation, license texts and two setup checks (a Python script and baseline hashes). PhotoSweep code and model use GPL-3.0-only. Keep the license, source and notices together. The baseline hashes identify earlier files without distributing them.
 
-## Findings from the local Windows build
+The unmodified [Inno Setup](https://jrsoftware.org/) engine is copyright 1997–2026 Jordan Russell, portions copyright 2000–2026 Martijn Laan. Preserve its original copyright and website references in binary distributions. The matching [license](https://jrsoftware.org/files/is/license.txt) is installed in notices/Inno-Setup.txt. No commercial Qt license or patent rights are claimed.
+
+Fresh setup accepts an independently maintained Python environment. The installer has no package manager, third-party download step, runtime archive or native application DLL payload. The upgrade checks the locally installed 0.8.0 runtime and leaves it in place. Its original packages and notices remain under runtime until uninstall. Existing 0.8.0 files remain covered by their original uninstall log. Never redistribute that directory. New installations leave the external environment untouched on removal.
+
+This change removes automatic acquisition from the proposed installer. It does not relicense an upstream package, resolve historical codec distribution questions or clear frozen installers. Review the installer engine and actual payload again on every change. The public GitHub release remains source-only.
+
+## Source distribution
+
+The v0.8.1 source archive includes PhotoSweep source, tests, the trained model and its training script, packaging recipes, dependency names and checksums, and license documents. No dependency wheels, compiler or installer binaries are in that archive. The Inno Setup license is included verbatim for the packaging review. The GNU license texts are references. Keep this scope distinct from the historical builds below.
+
+## Historical 0.8.0 review
+
+### Retired online installer (private, 0.8.0 only)
+
+The Python edition is a per-user online installer. Its payload is PhotoSweep source, documentation, license texts, the synthetic model and a list of upstream wheels with SHA-256 hashes. It is built with [Inno Setup](https://jrsoftware.org/), copyright 1997–2026 Jordan Russell, portions copyright 2000–2026 Martijn Laan. Keep the original [Inno Setup notices and web addresses](https://jrsoftware.org/files/is/license.txt) intact. This installer does not contain the build compiler, a Python interpreter, PyInstaller, third-party wheels or the frozen application directory.
+
+The user provides Python 3.12 x64 and pip. With consent, setup asks pip to obtain 13 exact upstream wheels from files.pythonhosted.org. PyPI infrastructure receives normal network request information. No library or account data is needed. The runtime remains separate from PhotoSweep source under the installation directory. Its original notices can be read in the package directories and their *.dist-info folders. The wheels include native libraries. They remain subject to their own terms, even when installed by the user.
+
+- The pinned PySide6 Essentials and Shiboken wheels declare LGPL-3.0-only, GPL-2.0-only or GPL-3.0-only. They contain commercial reference text. PhotoSweep claims no commercial rights. The online setup omits the PySide6 metapackage, Addons, PDF and WebEngine wheels. Essentials still contains additional plugins and QML.
+- PyAV includes FFmpeg and x264/x265. OpenCV includes a separate media backend. This installation method does not change their contents. Do not mirror these wheels, embed them or treat the fetch step as legal clearance. See the codec review below.
+- NumPy, SciPy, ImageHash, PyWavelets, Pillow, ONNX Runtime, packaging, protobuf and flatbuffers are also acquired from upstream. Keep all upstream notices. The PSF interpreter and its supporting libraries remain a separate prerequisite.
+- The GNU texts under notices are references. To test a compatible replacement, close PhotoSweep, use a disposable installation and substitute a compatible library in runtime. Launch with the registered Python using `python -I -S -B launcher.py --self-test` from the installed folder. The application does not enforce signatures on locally replaced modules.
+
+Before publishing, review the exact setup and its download mechanism, including whether the project would have distribution obligations for the fetched components. Where applicable provide matching source, patches, build instructions, notices and replacement instructions together with the release. If relying on upstream distribution is unsuitable, replace those components or obtain appropriate rights. Do not attach wheel caches to releases. The separate frozen build below remains blocked.
+
+## Findings from the frozen Windows build
 
 | Component | Evidence and action |
 | --- | --- |

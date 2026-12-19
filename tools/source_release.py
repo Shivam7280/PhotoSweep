@@ -11,9 +11,9 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
 PREFIX = f"PhotoSweep-{VERSION}"
 ALLOWED = re.compile(
-    r"(?:[A-Z_]+\.md|LICENSE|\.gitignore|\.gitattributes|pyproject\.toml|licenses/(?:L?GPL-[0-9.]+)\.txt"
+    r"(?:[A-Z_]+\.md|LICENSE|\.gitignore|\.gitattributes|pyproject\.toml|licenses/(?:L?GPL-[0-9.]+|Inno-Setup)\.txt"
     r"|src/photosweep/(?:[a-z_]+\.py|layout\.onnx)|tests/test_[a-z_]+\.py"
-    r"|tools/(?:[a-z_]+\.py|test-installer\.ps1|build\.ps1|installer\.iss|release-requirements\.txt)"
+    r"|tools/(?:[a-z_]+\.py|test-(?:installer|online)\.ps1|build\.ps1|(?:installer|online)\.iss|upgrade-080\.txt|windows-runtime\.txt|release-requirements\.txt)"
     r"|\.github/(?:workflows/windows\.yml|ISSUE_TEMPLATE/(?:bug|feature)\.md|PULL_REQUEST_TEMPLATE\.md))"
 )
 

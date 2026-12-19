@@ -1,0 +1,109 @@
+#define AppVersion "0.8.1"
+[Setup]
+AppId={{C4B9D929-B060-4DA0-A329-CC950EF0274A}
+AppName=PhotoSweep (Python)
+AppVersion={#AppVersion}
+VersionInfoVersion={#AppVersion}.0
+AppPublisher=PhotoSweep contributors
+DefaultDirName={localappdata}\Programs\PhotoSweep-Python
+DefaultGroupName=PhotoSweep (Python)
+PrivilegesRequired=lowest
+ArchitecturesAllowed=x64
+ArchitecturesInstallIn64BitMode=x64
+MinVersion=10.0
+LicenseFile=..\LICENSE
+OutputDir=..\dist\private
+OutputBaseFilename=PhotoSweep-{#AppVersion}-Windows-x64-Python
+Compression=lzma2/fast
+WizardStyle=modern
+DisableProgramGroupPage=yes
+AllowNoIcons=yes
+UsePreviousAppDir=yes
+UninstallLogMode=append
+DisableDirPage=auto
+CloseApplications=no
+RestartApplications=no
+
+[Files]
+Source: "preflight.py"; Flags: dontcopy
+Source: "upgrade-080.txt"; Flags: dontcopy
+#include "..\build\online\payload.iss"
+
+[Icons]
+Name: "{group}\PhotoSweep"; Filename: "{code:PythonWindow}"; Parameters: "{code:Options} ""{app}\launcher.py"""; WorkingDir: "{app}"
+
+[Code]
+const
+  UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{C4B9D929-B060-4DA0-A329-CC950EF0274A}_is1';
+var
+  Python, Previous: String;
+  Picker: TInputFileWizardPage;
+
+function Options(Param: String): String;
+begin
+  Result := '-I -B';
+  if Previous <> '' then Result := Result + ' -S';
+end;
+
+function PythonWindow(Param: String): String;
+begin
+  Result := ExtractFilePath(Python) + 'pythonw.exe';
+end;
+
+function InitializeSetup(): Boolean;
+var
+  Version, Key: String;
+begin
+  Result := True;
+  if RegKeyExists(HKCU, UninstallKey) then begin
+    Result := RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', Version) and
+      (Version = '0.8.0') and RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', Previous) and
+      (Previous <> '') and DirExists(Previous);
+    if not Result then begin
+      SuppressibleMsgBox('Only a registered PhotoSweep Python 0.8.0 installation can be upgraded.',
+        mbError, MB_OK, IDOK);
+      exit;
+    end;
+    Previous := RemoveBackslashUnlessRoot(Previous);
+    Key := 'Software\Python\PythonCore\3.12\InstallPath';
+    if not RegQueryStringValue(HKCU, Key, 'ExecutablePath', Python) then
+      RegQueryStringValue(HKLM64, Key, 'ExecutablePath', Python);
+  end;
+end;
+
+procedure InitializeWizard();
+begin
+  if Previous = '' then begin
+    Picker := CreateInputFilePage(wpLicense, 'Select a prepared Python environment',
+      'PhotoSweep requires 64-bit Python 3.12 and its runtime packages.',
+      'Select python.exe in a trusted environment with PhotoSweep dependencies installed. Setup does not download or install packages.');
+    Picker.Add('Python executable:', 'Python|python.exe', '.exe');
+    Picker.Values[0] := ExpandConstant('{param:PYTHON|}');
+  end;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  Code: Integer;
+  Folder: String;
+begin
+  Folder := ExpandConstant('{app}');
+  Result := 'Use the existing registered location for upgrades or a new folder for fresh installs.';
+  if Previous <> '' then begin
+    if CompareText(Folder, Previous) <> 0 then exit;
+  end else begin
+    if DirExists(Folder) or FileExists(Folder) then exit;
+    Python := Picker.Values[0];
+  end;
+  Result := 'Select a trusted Python 3.12 x64 environment with python.exe and pythonw.exe.';
+  if (CompareText(ExtractFileName(Python), 'python.exe') <> 0) or
+     (CompareText(ExpandFileName(Python), Python) <> 0) or
+     not FileExists(Python) or not FileExists(PythonWindow('')) then exit;
+  ExtractTemporaryFile('preflight.py');
+  ExtractTemporaryFile('upgrade-080.txt');
+  Result := 'Check Python 3.12 x64 and the required packages. Setup has not changed the app.';
+  if not Exec(Python, Options('') + ' "' + ExpandConstant('{tmp}\preflight.py') +
+      '" "' + Folder + '"', ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Code) then exit;
+  if Code = 3 then Result := 'Installation files are missing, modified or linked. Setup stopped to protect existing files.';
+  if Code = 0 then Result := '';
+end;

@@ -1,5 +1,31 @@
 # Progress
 
+## 0.8.1 - Phase 12 source candidate
+
+Prepared version-specific release notes and reviewed the source archive boundary. The application-only private installer now checks the build engine components and preserves the Inno license verbatim. The pinned installer inputs include no third-party runtime binaries. Historical online and frozen builds remain private. Their native redistribution issues are outside the source candidate and remain unresolved for those builds.
+
+All 66 automated tests passed on the development PC. The separate runtime-only environment passed its dependency checks. With a restricted PATH, the registered 0.8.0 Python edition upgraded in place and its Start menu command, launch, synthetic export and removal checks passed. A fresh installation also launched from the shortcut command. The fresh inventory comparison now runs before the preservation fixture is added. The rerun matched all 31 installed files plus both uninstaller files. Removal and preservation checks passed.
+
+Clean Windows testing remains pending by agreement. See [release evidence and pending checks](RELEASE.md). No new GitHub release or tag has been published.
+
+
+## 0.8.1 - Phase 11 private application-only installer
+
+The new setup distributes PhotoSweep source, its synthetic classifier, documentation, notices and setup checks using the original Inno Setup engine. It removes automatic third-party downloads. The private frozen installer and 0.8.0 online setup remain excluded from distribution. Fresh installs require a user-maintained Python 3.12 x64 environment. The registered Python edition can upgrade from the exact private 0.8.0 baseline with its existing runtime. The external environment remains separate from new installs.
+
+All 64 tests passed on Windows, including synthetic links and file conflict cases. Dependency checks passed. On this Windows 11 Home PC, a real isolated 0.8.0 installation survived refusal of a directory change and a conflicting new notice. The successful upgrade retained its location and runtime, verified installed hashes and passed the app self-test. The original temporary baseline had shortcuts disabled. The separate fresh test checked the actual Start menu command after correcting the harness's group assumption. Both uninstalls preserved synthetic user files. A missing interpreter selection, an unprepared Python environment and an occupied fresh directory were rejected.
+
+The private build and checksum stay under dist/private. No clean OS or signing claim is made. The public source release remains 0.8.0.
+
+
+## Phase 10 - Private Windows setup and licensing
+
+The public v0.8.0 release remains source-only. The frozen installer is still blocked. [Native evidence](NATIVE.md) records the PyAV vendor patch affecting GPL detection and the OpenCV plugin's upstream object and source recipe. The private Python installer ships PhotoSweep source and a wheel lock. It requests consent for upstream downloads and requires registered Python 3.12 x64 with pip. It uses a separate registration and requires a new folder. In-place upgrades are unsupported for this edition.
+
+On this Windows 11 Home development PC, all 62 automated tests passed and pip reported consistent dependencies. The separate wheel audit checked 13 downloads and inventoried 428 native files. The unsigned online setup was built with Inno Setup 7.1.1. Isolated installation and removal passed twice. The final build rejected missing silent consent and an existing folder, verified installed files, loaded all required runtime packages for the synthetic self-test, exercised local exports and removed its runtime and registration. Both synthetic user files survived. The harness uses a direct interpreter launch without shortcuts.
+
+The [release checklist](RELEASE.md) keeps publication pending review of automatic dependency retrieval, clean Windows validation, interactive launch and signing. No personal media was needed.
+
 ## 0.8.0 - Phase 9 public source release
 
 [PhotoSweep on GitHub](https://github.com/Shivam7280/PhotoSweep) has private vulnerability reporting enabled. The release archive now uses committed files only. Windows checks cover tests, wheel building and source validation. Public release assets are limited to the source ZIP and checksum. The installer stays private.

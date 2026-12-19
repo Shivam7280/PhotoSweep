@@ -45,3 +45,10 @@ local/
 !/tools/test-installer.ps1
 !/tools/audit_bundle.py
 !/tools/source_release.py
+!/tools/online.iss
+!/tools/online.py
+!/tools/preflight.py
+!/tools/upgrade-080.txt
+!/tools/windows-runtime.txt
+!/tools/test-online.ps1
+!/tools/wheel_audit.py

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.1 · Source release candidate
+
+- Install PhotoSweep with a separately prepared Python 3.12 x64 environment.
+- Upgrade the private 0.8.0 Python edition in place after verifying the original application files.
+- Retain the Inno Setup notice, check engine components and omit native package downloads.
+
 ## 0.8.0 · First source release
 
 - Extended the installed self-test to include compressed Takeout import, timestamp reconciliation, SQLite history, account allocation and independent verification.

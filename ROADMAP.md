@@ -13,4 +13,10 @@
 
 9. **Public source distribution.** GitHub repository, Windows checks and versioned source releases with checksums.
 
+10. **Windows installer preparation.** Validate the private Python-based setup, audit upstream wheels, and keep the frozen build on hold. Finish clean Windows checks and distribution review before publication.
+
+11. **Application-only installer.** Fresh setup with a user-managed environment and in-place upgrade from the private 0.8.0 Python edition. Clean-OS and signing decisions remain open.
+
+12. **Source release preparation.** Verify v0.8.1 source, runtime isolation, shortcut launch and upgrade behavior. Keep the binary private until clean Windows testing and final review.
+
 Follow the [release checklist](RELEASE.md) for a source-only release. Keep installers private until the binary gate is complete.

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "photosweep"
-version = "0.8.0"
+version = "0.8.1"
 description = "Offline photo review, Takeout recovery and verified local exports"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]

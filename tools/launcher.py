@@ -4,6 +4,12 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+if not getattr(sys, "frozen", False) and sys.flags.isolated:
+    base = Path(__file__).resolve().parent
+    sys.path.insert(0, str(base))
+    if sys.flags.no_site:
+        sys.path.insert(1, str(base / "runtime"))
+
 from photosweep.__main__ import main
 
 

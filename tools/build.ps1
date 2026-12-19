@@ -15,6 +15,6 @@ if ($smoke.ExitCode) { throw "Packaged application self-test failed." }
 if ($LASTEXITCODE) { throw "Bundle inventory failed." }
 & $Compiler "/Qp" "tools\installer.iss"
 if ($LASTEXITCODE) { throw "Installer compilation failed." }
-$setup = Get-Item "dist\PhotoSweep-0.8.0-Windows-x64-Setup.exe"
+$setup = Get-Item "dist\PhotoSweep-0.8.1-Windows-x64-Setup.exe"
 $hash = (Get-FileHash $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $($setup.Name)" | Set-Content -Encoding ascii "$($setup.FullName).sha256"
