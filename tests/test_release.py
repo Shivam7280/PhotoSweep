@@ -84,8 +84,12 @@ def test_online_payload(monkeypatch):
     assert "tools/preflight.py" in entries
     previous = {line.split("  ")[1] for line in (ROOT / "tools/upgrade-080.txt").read_text().splitlines()}
     installed = {name.removeprefix("src/").removeprefix("tools/").replace("licenses/", "notices/")
-                 for name in entries if name not in {"tools/preflight.py", "tools/upgrade-080.txt"}}
+                 for name in entries if name not in online.SETUP_ONLY}
     assert installed - previous == {"notices/Inno-Setup.txt"}
+    baseline = (ROOT / "tools/upgrade-081.txt").read_text("ascii").splitlines()
+    assert {line.split("  ")[1] for line in baseline} == installed
+    assert len(baseline) == len(installed)
+    assert entries["tools/upgrade-081.txt"] == "ab20e666c8d930a0ff95f6c4147488ae97751640be4d684a22a6a96cdbc36e96"
     assert "licenses/LGPL-3.0.txt" in entries
     setup = (ROOT / "tools/online.iss").read_text(encoding="utf-8-sig")
     assert f'#define AppVersion "{online.VERSION}"' in setup
@@ -369,6 +373,10 @@ def test_release_version_consistency():
         ("tools/fetch_validation.py", f"PhotoSweep-{version}-Windows-x64-Python.exe"),
         ("tools/scan_installer.py", f"PhotoSweep-{version}-Windows-x64-Python.exe"),
         ("README.md", f"PhotoSweep-{version}-source.zip"),
+        ("RELEASE_NOTES.md", f"# PhotoSweep v{version}"),
+        ("RELEASE_NOTES.md", f"PhotoSweep-{version}-source.zip.sha256"),
+        ("RELEASE.md", f"# PhotoSweep {version}"),
+        ("THIRD_PARTY.md", f"# Windows distribution review for {version}"),
         ("CHANGELOG.md", f"## {version} "),
     ):
         assert marker in (ROOT / filename).read_text("utf-8-sig"), filename
@@ -381,6 +389,10 @@ def test_public_release_excludes_private_inputs(monkeypatch):
     from source_release import validate
 
     for path, data in (
+        ("PRIVATE.md", b"personal notes"),
+        ("README.md", b"/home/" + b"synthetic/Pictures"),
+        ("README.md", b"https://" + b"example:secret@example.invalid/"),
+        ("dist/private/PhotoSweep-setup.exe", b"test"),
         ("tools/credentials.py", b"private"),
         (".github/workflows/installer.yml", b"workflow_dispatch:"),
         ("tools/launcher.py", b"MZ\x00binary"),
@@ -393,3 +405,43 @@ def test_public_release_excludes_private_inputs(monkeypatch):
     assert "contents: read" in workflow and "python tools/source_release.py" in workflow
     for marker in ("contents: write", "upload-artifact", "fetch_validation", "hosted_validation", "GH_TOKEN"):
         assert marker not in workflow
+
+
+def test_source_output_protects_linked_files(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    import source_release as release
+
+    monkeypatch.setattr(release, "source_paths", lambda: [("README.md", b"synthetic")])
+    for suffix in (".zip", ".zip.sha256"):
+        folder = tmp_path / suffix
+        folder.mkdir()
+        original = folder / "original.txt"
+        original.write_bytes(b"keep")
+        link = folder / (release.PREFIX + "-source" + suffix)
+        link.hardlink_to(original)
+        with pytest.raises(ValueError, match="Unsafe source output"):
+            release.build(folder)
+        assert original.read_bytes() == link.read_bytes() == b"keep"
+        assert len(list(folder.iterdir())) == 2
+
+
+def test_source_archive_round_trip(tmp_path, monkeypatch):
+    from hashlib import sha256
+    from zipfile import ZipFile
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    import source_release as release
+
+    files = [("LICENSE", b"license"), ("src/photosweep/window.py", b"synthetic")]
+    monkeypatch.setattr(release, "source_paths", lambda: files)
+    release.build(tmp_path)
+    archive = tmp_path / f"{release.PREFIX}-source.zip"
+    data = archive.read_bytes()
+    expected = f"{sha256(data).hexdigest()}  {archive.name}\n"
+    assert archive.with_suffix(".zip.sha256").read_bytes() == expected.encode("ascii")
+    with ZipFile(archive) as z:
+        assert [(n, z.read(n)) for n in z.namelist()] == [(f"{release.PREFIX}/{n}", b) for n, b in files]
+    release.build(tmp_path)
+    assert archive.read_bytes() == data

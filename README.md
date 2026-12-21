@@ -2,19 +2,34 @@
 
 **Review Google Photos Takeout exports on Windows without uploading your library.** PhotoSweep finds duplicates, highlights screenshots and documents, recovers likely capture dates and prepares verified media folders for re-upload.
 
-**0.8.2 · Source release · Python 3.12 · [GPL-3.0-only](LICENSE)**
+**0.8.3 · Source-only pre-release · Python 3.12 · [GPL-3.0-only](LICENSE)**
 
-## Windows source release
+## Windows source pre-release
 
-Choose the versioned source ZIP and matching checksum on [GitHub Releases](https://github.com/Shivam7280/PhotoSweep/releases). Use Python 3.12 x64. Version 0.8.2 is available as source only. The Windows installer remains private pending clean consumer Windows tests and production signing. See the [Code signing policy](CODE_SIGNING_POLICY.md) and [component review](THIRD_PARTY.md).
+Download **PhotoSweep-0.8.3-source.zip** and **PhotoSweep-0.8.3-source.zip.sha256** from the [v0.8.3 pre-release](https://github.com/Shivam7280/PhotoSweep/releases/tag/v0.8.3). The Windows installer stays private pending production signing and clean Windows 10 and 11 validation. See the [code signing policy](CODE_SIGNING_POLICY.md) and [component review](THIRD_PARTY.md).
 
-Compare the downloaded archive's SHA-256 with its trusted companion digest before extracting it.
+In PowerShell, start in the download directory. Use an empty destination outside your photo library. The checksum covers the named ZIP only. GitHub creates separate automatic archives.
 
-```powershell
-Get-FileHash .\PhotoSweep-0.8.2-source.zip -Algorithm SHA256
-```
+~~~powershell
+$zip = 'PhotoSweep-0.8.3-source.zip'
+$expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
+Expand-Archive -LiteralPath $zip -DestinationPath .\PhotoSweep-test
+Set-Location .\PhotoSweep-test\PhotoSweep-0.8.3
+~~~
 
-Follow [Run from source](#run-from-source) in the extracted project directory. For a regular installation without development packages, use `python -m pip install -c tools/release-requirements.txt .` inside the activated environment. Dependency installation requires access to a package index or a local wheel directory.
+## Run from source
+
+Use 64-bit Python 3.12. In PowerShell, run these commands from the extracted folder containing pyproject.toml. Installation needs access to a package index or a local wheel directory.
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -c tools/release-requirements.txt .
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m photosweep
+~~~
+
+To reopen PhotoSweep, run the last command in the same directory. To try this pre-release alongside a previous version, use a new folder and virtual environment. The application uses the same local scan history for both versions.
 
 ## Quick start
 
@@ -27,18 +42,7 @@ Original media stays in place. PhotoSweep does not access cloud accounts. If you
 
 [Release notes](RELEASE_NOTES.md) · [Changelog](CHANGELOG.md) · [Performance](PERFORMANCE.md) · [Build and release](RELEASE.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
 
-## Run from source
-
-Use 64-bit Python 3.12. In PowerShell at the repository root, run the following once for a fresh checkout.
-
-```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -c tools/release-requirements.txt -e ".[dev,analysis]"
-```
-
-Launch the app with `.\.venv\Scripts\photosweep.exe`. For console diagnostics use `.\.venv\Scripts\python.exe -m photosweep`.
-
-For a desktop-only install use `pip install -e .` in the activated environment. OpenCV, ONNX Runtime, ImageHash, PyAV and the trained classifier are included. The analysis extra adds the ONNX exporter for model development.
+## Optional tools
 
 For English OCR install Tesseract with the `eng` language data. PhotoSweep looks in the standard Windows Program Files Tesseract-OCR directory, then on PATH. Run `tesseract --list-langs` if installed on PATH and check for `eng`. Restart the app after changing PATH. For timestamp recovery install ExifTool and FFprobe (included with FFmpeg) separately. Make them available on PATH and verify with `exiftool -ver` and `ffprobe -version`. PhotoSweep also checks the Windows user Programs directory for ExifTool and FFmpeg installations. If either tool is missing, the app records a note and tries Pillow for photos or PyAV for videos. These fallbacks may read fewer tags.
 
@@ -113,6 +117,13 @@ No existing collection is merged or overwritten. Cancellation or failure can lea
 PhotoSweep never edits originals or uploads data. Only confirmed local exports write media copies and checksum manifests. Import reads ZIP directories and JSON without extracting media. Selected source paths, metadata, hashes, previews, matches and issue details stay in memory. Analysis streams ZIP members directly and writes no extracted copies. Tesseract receives a resized grayscale image through a local pipe. Recognized words are reduced to counts and discarded. No OCR text, previews, predictions or dismissal decisions are written to SQLite. Close the app to discard them. PhotoSweep holds the latest file list in memory until replaced or closed. SQLite stores dates, counts, sizes and skipped totals under the user's local application data directory in `PhotoSweep/history.sqlite3`. Summaries persist until cleared. Windows may retain folder picker history independently.
 
 ## Development
+
+From a fresh checkout, use the editable install below for tests and model development.
+
+~~~powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -c tools/release-requirements.txt -e ".[dev,analysis]"
+~~~
 
 Run `.\.venv\Scripts\python.exe -m pytest -q` and `.\.venv\Scripts\python.exe -m pip check`. Tests use generated fixtures. The junction test needs a filesystem that permits junctions or symlinks.
 

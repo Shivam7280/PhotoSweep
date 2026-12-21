@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.8.3 · Source-only pre-release
+
+- Verify ZIP names and contents against the committed source, reject linked outputs and restrict packaged documentation to reviewed names.
+- Detect additional personal paths and credentials in release inputs. Update Windows source installation and checksum instructions.
+- Verify the full digest of each baseline manifest before an upgrade. Production signing and clean Windows validation remain pending.
+
+### Private Windows packaging tested with 0.8.2
+
+- Upgrade the private Python edition from 0.8.1 to 0.8.2 in place, including installations that inherited a 0.8.0 runtime.
+- Verify the version-specific file list before writing. Require a trusted interpreter for standalone 0.8.1 installations.
+- Test both upgrade histories with synthetic data and independently pinned prior installers.
+
 ## 0.8.2 · Source release
 
 - Check the classifier digest and reject unexpected packaging scripts and binary content in source text files.

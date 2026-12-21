@@ -43,6 +43,7 @@ jobs:
       - name: Verify private inputs
         env:
           KIT_SHA256: ${{ vars.KIT_SHA256 }}
+          PREVIOUS_SHA256: ${{ vars.PREVIOUS_SHA256 }}
           CANDIDATE_SHA256: ${{ vars.CANDIDATE_SHA256 }}
           GH_TOKEN: ${{ github.token }}
           ASSET_ID: ${{ inputs.asset_id }}

@@ -6,8 +6,16 @@ import stat
 import sys
 
 
+# Both manifests are embedded setup inputs. Refuse an empty, truncated or
+# substituted file before any of its paths are used to check an installation.
+BASELINES = {
+    "0.8.0": ("upgrade-080.txt", "76a357d7a6ae6e861b14495fc048050a30155b9e05f7dfe0505367dc47bb041a"),
+    "0.8.1": ("upgrade-081.txt", "ab20e666c8d930a0ff95f6c4147488ae97751640be4d684a22a6a96cdbc36e96"),
+}
+
+
 def check_path(path):
-    for part in (path, *path.parents):
+    for part in (*reversed(path.parents), path):
         try:
             info = part.lstat()
         except FileNotFoundError:
@@ -24,40 +32,78 @@ def check_regular(path):
     return info
 
 
-def check_upgrade(root, manifest):
-    check_path(root)
+def load_manifest(version):
+    if version not in BASELINES:
+        raise ValueError("Unexpected previous version")
+    name, digest = BASELINES[version]
+    path = Path(__file__).with_name(name)
+    if check_regular(path).st_size > 64_000:
+        raise ValueError("Oversized upgrade manifest")
+    data = path.read_bytes()
+    if sha256(data).hexdigest() != digest:
+        raise ValueError("Unexpected upgrade manifest")
+    return data.decode("ascii")
+
+
+def check_payload(root, manifest):
     for line in manifest.splitlines():
         digest, name = line.split("  ", 1)
         path = root / name
         info = check_regular(path)
         if info.st_size > 2_000_000 or sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f"Changed installation file {name}")
+
+
+def check_upgrade(root, manifest, *, version="0.8.0", installed_runtime=True):
+    if version not in {"0.8.0", "0.8.1"} or (version == "0.8.0" and not installed_runtime):
+        raise ValueError("Unknown upgrade layout")
+    check_path(root)
+    check_payload(root, manifest)
     # Setup appends to the old uninstall log. A hard link could alter a file
     # outside the installation even if the application payload is pristine.
     for name in ("unins000.exe", "unins000.dat"):
         check_regular(root / name)
     runtime = root / "runtime"
     check_path(runtime)
-    if not runtime.is_dir():
+    if installed_runtime and not runtime.is_dir():
         raise ValueError("Missing previous runtime")
-    notice = root / "notices/Inno-Setup.txt"
-    check_path(notice)
-    if notice.exists():
-        raise ValueError("Existing notice conflict")
+    if version == "0.8.0":
+        notice = root / "notices/Inno-Setup.txt"
+        check_path(notice)
+        if notice.exists():
+            raise ValueError("Existing notice conflict")
+        return
+
+    # A 0.8.1 installed over 0.8.0 still owns its original runtime and these
+    # files. An independent 0.8.1 uses site-packages from the selected Python.
+    markers = {"provision.py", "windows-runtime.txt"}
+    if installed_runtime:
+        legacy = load_manifest("0.8.0")
+        required = {line.split("  ", 1)[1]: line for line in legacy.splitlines()}
+        check_payload(root, "\n".join(required[name] for name in markers))
+    else:
+        for name in markers | {"runtime"}:
+            path = root / name
+            check_path(path)
+            if path.exists():
+                raise ValueError("Mixed runtime layout")
 
 
 def main():
     if sys.version_info[:2] != (3, 12) or sys.maxsize <= 2**32 or not sys.flags.isolated:
         raise SystemExit(2)
     target = Path(sys.argv[1])
+    version = sys.argv[2]
     try:
         check_path(target)
-        if sys.flags.no_site:
-            manifest = Path(__file__).with_name("upgrade-080.txt").read_text("ascii")
-            check_upgrade(target, manifest)
-            sys.path.insert(0, str(target / "runtime"))
-        elif target.exists():
-            raise ValueError("Existing folder")
+        if version == "fresh":
+            if target.exists() or sys.flags.no_site:
+                raise ValueError("Existing folder or invalid environment")
+        else:
+            manifest = load_manifest(version)
+            check_upgrade(target, manifest, version=version, installed_runtime=sys.flags.no_site)
+            if sys.flags.no_site:
+                sys.path.insert(0, str(target / "runtime"))
     except (OSError, ValueError):
         raise SystemExit(3) from None
 

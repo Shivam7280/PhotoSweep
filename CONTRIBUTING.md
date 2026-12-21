@@ -1,6 +1,6 @@
 # Contributing to PhotoSweep
 
-Read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) first. Use a clean Python 3.12 virtual environment and follow the [source setup](README.md#run-from-source). Keep changes focused and add regression tests to the closest test module.
+Read [AGENTS.md](AGENTS.md) and [ARCHITECTURE.md](ARCHITECTURE.md) first. Use a clean Python 3.12 virtual environment and follow the [source setup](README.md#development). Keep changes focused and add regression tests to the closest test module.
 
 Use synthetic media and temporary directories. For file operations compare source bytes and modification times before and after the operation. Include an error path and a cancellation test for new workers. Keep Qt widget access on the GUI thread.
 

@@ -1,4 +1,4 @@
-#define AppVersion "0.8.2"
+#define AppVersion "0.8.3"
 [Setup]
 AppId={{C4B9D929-B060-4DA0-A329-CC950EF0274A}
 AppName=PhotoSweep (Python)
@@ -34,6 +34,7 @@ RestartApplications=no
 [Files]
 Source: "preflight.py"; Flags: dontcopy
 Source: "upgrade-080.txt"; Flags: dontcopy
+Source: "upgrade-081.txt"; Flags: dontcopy
 #include "..\build\online\payload.iss"
 
 [Icons]
@@ -43,14 +44,15 @@ Name: "{group}\PhotoSweep"; Filename: "{code:PythonWindow}"; Parameters: "{code:
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{C4B9D929-B060-4DA0-A329-CC950EF0274A}_is1';
 var
-  Python, Previous: String;
+  Python, Previous, PreviousVersion: String;
+  UseInstalledRuntime: Boolean;
   Picker: TInputFileWizardPage;
   ChecksExtracted: Boolean;
 
 function Options(Param: String): String;
 begin
   Result := '-I -B';
-  if Previous <> '' then Result := Result + ' -S';
+  if UseInstalledRuntime then Result := Result + ' -S';
 end;
 
 function PythonWindow(Param: String): String;
@@ -60,19 +62,25 @@ end;
 
 function InitializeSetup(): Boolean;
 var
-  Version, Key: String;
+  Key: String;
 begin
   Result := True;
+  PreviousVersion := 'fresh';
   if RegKeyExists(HKCU, UninstallKey) then begin
-    Result := RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', Version) and
-      (Version = '0.8.0') and RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', Previous) and
+    Result := RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', PreviousVersion) and
+      ((PreviousVersion = '0.8.0') or (PreviousVersion = '0.8.1')) and
+      RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', Previous) and
       (Previous <> '') and DirExists(Previous);
     if not Result then begin
-      SuppressibleMsgBox('Only a registered PhotoSweep Python 0.8.0 installation can be upgraded.',
+      SuppressibleMsgBox('Only registered PhotoSweep Python 0.8.0 and 0.8.1 installations can be upgraded.',
         mbError, MB_OK, IDOK);
       exit;
     end;
     Previous := RemoveBackslashUnlessRoot(Previous);
+    { 0.8.1 can inherit a runtime from 0.8.0. Preflight verifies the legacy files
+      before using the directory. Never run an interpreter from a shortcut. }
+    UseInstalledRuntime := (PreviousVersion = '0.8.0') or DirExists(Previous + '\runtime');
+    if not UseInstalledRuntime then exit;
     Key := 'Software\Python\PythonCore\3.12\InstallPath';
     if not RegQueryStringValue(HKCU, Key, 'ExecutablePath', Python) then
       RegQueryStringValue(HKLM64, Key, 'ExecutablePath', Python);
@@ -81,10 +89,12 @@ end;
 
 procedure InitializeWizard();
 begin
-  if Previous = '' then begin
+  if not UseInstalledRuntime then begin
     Picker := CreateInputFilePage(wpLicense, 'Select a prepared Python environment',
       'PhotoSweep requires 64-bit Python 3.12 and its runtime packages.',
       'Select python.exe in a trusted environment with PhotoSweep dependencies installed. Setup does not download or install packages.');
+    if PreviousVersion = '0.8.1' then
+      Picker.SubCaptionLabel.Caption := 'Select the trusted Python environment you used for 0.8.1. Close PhotoSweep before upgrading.';
     Picker.Add('Python executable:', 'Python|python.exe', '.exe');
     Picker.Values[0] := ExpandConstant('{param:PYTHON|}');
   end;
@@ -112,8 +122,8 @@ begin
 #endif
   end else begin
     if DirExists(Folder) or FileExists(Folder) then exit;
-    Python := Picker.Values[0];
   end;
+  if not UseInstalledRuntime then Python := Picker.Values[0];
   Result := 'Select a trusted Python 3.12 x64 environment with python.exe and pythonw.exe.';
   if (CompareText(ExtractFileName(Python), 'python.exe') <> 0) or
      (CompareText(ExpandFileName(Python), Python) <> 0) or
@@ -121,11 +131,12 @@ begin
   if not ChecksExtracted then begin
     ExtractTemporaryFile('preflight.py');
     ExtractTemporaryFile('upgrade-080.txt');
+    ExtractTemporaryFile('upgrade-081.txt');
     ChecksExtracted := True;
   end;
   Result := 'Check Python 3.12 x64 and the required packages. Setup has not changed the app.';
   if not Exec(Python, Options('') + ' "' + ExpandConstant('{tmp}\preflight.py') +
-      '" "' + Folder + '"', ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Code) then exit;
+      '" "' + Folder + '" ' + PreviousVersion, ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Code) then exit;
   if Code = 3 then Result := 'Installation files are missing, modified or linked. Setup stopped to protect existing files.';
   if Code = 0 then Result := '';
 end;

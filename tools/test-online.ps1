@@ -1,14 +1,22 @@
 # Real per-user installations. Use only with an isolated test account.
-param([ValidateSet('Fresh','Upgrade')][string]$Mode='Fresh',
+param([ValidateSet('Fresh','Upgrade','Upgrade081','Chain081')][string]$Mode='Fresh',
       [string]$RuntimePython,
+      [string]$EmptyPython,
+      [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$PreviousSHA256,
       [string]$SignTool,
       [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ExpectedThumbprint,
-      [ValidatePattern('^PhotoSweep-Phase15-[0-9a-f]{10}$')][string]$ResumeBaseline)
+      [ValidatePattern('^PhotoSweep-Phase18-[0-9a-f]{10}$')][string]$ResumeBaseline)
 $ErrorActionPreference = 'Stop'
+$legacy = $Mode -in 'Upgrade','Chain081'
+$from081 = $Mode -in 'Upgrade081','Chain081'
+if ($from081 -ne [bool]$PreviousSHA256) {
+    throw 'Only Upgrade081 and Chain081 require the independently reviewed 0.8.1 setup SHA-256'
+}
+if ($legacy -and ($RuntimePython -or $EmptyPython)) { throw 'Legacy upgrades use the registered interpreter' }
 $base = Split-Path $PSScriptRoot -Parent
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{C4B9D929-B060-4DA0-A329-CC950EF0274A}_is1'
 if (!$ResumeBaseline -and (Test-Path -LiteralPath $key)) { throw 'Existing Python edition detected' }
-$version = '0.8.2'
+$version = '0.8.3'
 $file = Join-Path $base "dist\private\PhotoSweep-$version-Windows-x64-Python.exe"
 $manifest = Get-Content (Join-Path $base 'build\online\inventory.json') -Raw | ConvertFrom-Json
 $hash = (Get-FileHash -LiteralPath $file).Hash
@@ -27,9 +35,9 @@ function Confirm-Executable([string]$Path) {
     }
 }
 Confirm-Executable $file
-$label = 'PhotoSweep-Phase15-' + [guid]::NewGuid().ToString('N').Substring(0,10)
+$label = 'PhotoSweep-Phase18-' + [guid]::NewGuid().ToString('N').Substring(0,10)
 if ($ResumeBaseline) {
-    if ($Mode -ne 'Upgrade') { throw 'Only an isolated baseline can resume' }
+    if (!$legacy) { throw 'Only an isolated baseline can resume' }
     $label = $ResumeBaseline
 }
 $root = Join-Path ([IO.Path]::GetTempPath()) $label
@@ -42,7 +50,6 @@ if (!$ResumeBaseline -and (Test-Path -LiteralPath $shortcut)) { throw 'Existing 
 $dir = ' /DIR="' + $target + '"'
 $python = Join-Path $base '.venv\Scripts\python.exe'
 if ($RuntimePython) {
-    if ($Mode -ne 'Fresh') { throw 'Only fresh installs take an external interpreter' }
     $python = (Resolve-Path -LiteralPath $RuntimePython).Path
 }
 $launch = '-I -B'
@@ -65,7 +72,7 @@ function Invoke-PhaseCheck([string]$Exe, [string]$Arguments, [string]$Refusal) {
         if ($env:PHOTOSWEEP_HOSTED) { Write-Output "$Mode $step pid $($job.Id) running after $elapsed seconds" }
         if ($elapsed -ge $limit) { throw "Timeout running $step" }
     }
-    # Same-version installs stop in InitializeSetup. Other refusals are
+    # Unsupported versions stop in InitializeSetup. Other refusals are
     # deliberate PrepareToInstall failures. An arbitrary failure is not a pass.
     $processCodes.Add([ordered]@{
         step=$step; exit_code=$job.ExitCode; expected=$expected
@@ -102,7 +109,21 @@ function Confirm-Registration([string]$Expected) {
 function Test-InstalledApp {
     Invoke-PhaseCheck $python ($launch + ' "' + $target + '\launcher.py" --self-test')
 }
-if ($Mode -eq 'Upgrade') {
+function Confirm-PreviousPayload([string]$Suffix) {
+    foreach ($line in Get-Content -LiteralPath "$base\tools\upgrade-$Suffix.txt") {
+        $digest,$relative = $line -split '  ',2
+        if ((Get-FileHash -LiteralPath (Join-Path $target $relative)).Hash -ne $digest) { throw "Unexpected baseline file $relative" }
+    }
+}
+if ($from081) {
+    $previous = Join-Path $base 'dist\private\PhotoSweep-0.8.1-Windows-x64-Python.exe'
+    if ((Get-FileHash -LiteralPath $previous).Hash -ne $PreviousSHA256) { throw 'Wrong 0.8.1 installer' }
+    $info = (Get-Item -LiteralPath $previous).VersionInfo
+    if ($info.ProductName.TrimEnd() -cne 'PhotoSweep' -or $info.ProductVersion.TrimEnd() -ne '0.8.1') {
+        throw 'Unexpected 0.8.1 metadata'
+    }
+}
+if ($legacy) {
     $old = Join-Path $base 'dist\private\PhotoSweep-0.8.0-Windows-x64-Online.exe'
     if ((Get-FileHash $old).Hash -ne '3c02f1ec855aa5a29b7495d6115aafd1d2bcf6b516c5abae5d57a2d6b072990f') { throw 'Wrong baseline' }
     if (!$ResumeBaseline) {
@@ -113,10 +134,7 @@ if ($Mode -eq 'Upgrade') {
     $python = (Get-ItemProperty 'HKCU:\Software\Python\PythonCore\3.12\InstallPath' -ErrorAction SilentlyContinue).ExecutablePath
     if (!$python) { $python = (Get-ItemProperty 'HKLM:\Software\Python\PythonCore\3.12\InstallPath').ExecutablePath }
     $launch += ' -S'
-    foreach ($line in Get-Content "$base\tools\upgrade-080.txt") {
-        $digest,$relative = $line -split '  ',2
-        if ((Get-FileHash -LiteralPath (Join-Path $target $relative)).Hash -ne $digest) { throw "Unexpected baseline file $relative" }
-    }
+    Confirm-PreviousPayload '080'
     Test-InstalledApp
     $baselineShortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
     if ($baselineShortcut.WorkingDirectory -ne $target -or $baselineShortcut.Arguments -notlike '*launcher.py*') {
@@ -124,51 +142,94 @@ if ($Mode -eq 'Upgrade') {
     }
     $runtimeFile = Join-Path $target 'runtime\cv2\cv2.pyd'
     $runtimeHash = (Get-FileHash -LiteralPath $runtimeFile).Hash
-    Invoke-PhaseCheck $file ($flags + ' /DIR="' + $root + '\redirect"') -Refusal 'redirect'
+    $options = $flags
+} else {
+    $withPython = $flags + ' /PYTHON="' + $python + '"'
+    $options = $withPython
+}
+if ($from081) {
+    $initial = if ($legacy) { $flags } else { $withPython + $dir }
+    Invoke-PhaseCheck $previous $initial
+    Confirm-Registration '0.8.1'
+    Confirm-PreviousPayload '081'
+    Test-InstalledApp
+    $oldLink = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcut)
+    if ($oldLink.WorkingDirectory -ne $target -or $oldLink.TargetPath -ne (Join-Path (Split-Path $python) 'pythonw.exe') -or
+        $oldLink.Arguments -ne ($launch + ' "' + $target + '\launcher.py"')) { throw 'Wrong 0.8.1 shortcut' }
+}
+$sentinel = Join-Path $root 'synthetic.txt'
+$marker = Join-Path $target 'preserve.txt'
+New-Item -ItemType File -Path $sentinel -Value 'Generated test data only' | Out-Null
+$original = (Get-FileHash -LiteralPath $sentinel).Hash
+$modified = (Get-Item -LiteralPath $sentinel).LastWriteTimeUtc
+function Confirm-Preservation {
+    foreach ($item in @($sentinel,$marker)) {
+        if ((Get-FileHash -LiteralPath $item).Hash -ne $original -or (Get-Item -LiteralPath $item).LastWriteTimeUtc -ne $modified) {
+            throw 'Synthetic data changed'
+        }
+    }
+}
+if ($Mode -ne 'Fresh') {
+    $prior = if ($from081) { '0.8.1' } else { '0.8.0' }
+    if (Test-Path -LiteralPath $marker) { throw 'Unexpected existing marker' }
+    Copy-Item -LiteralPath $sentinel -Destination $marker
+    $tracked = @($shortcut,"$target\unins000.exe","$target\unins000.dat")
+    $before = (Get-FileHash -LiteralPath $tracked).Hash -join ','
+}
+if (!$legacy) {
+    Invoke-PhaseCheck $file ($flags + $dir) -Refusal 'missing_interpreter'
+    if ($EmptyPython) {
+        $empty = (Resolve-Path -LiteralPath $EmptyPython).Path
+        if ($empty -eq $python -or !(Test-Path -LiteralPath (Join-Path (Split-Path $empty) 'pythonw.exe'))) {
+            throw 'Use a separate empty Python environment'
+        }
+        Invoke-PhaseCheck $file ($flags + $dir + ' /PYTHON="' + $empty + '"') -Refusal 'missing_dependencies'
+    }
+}
+if ($Mode -ne 'Fresh') {
+    Invoke-PhaseCheck $file ($options + ' /DIR="' + $root + '\redirect"') -Refusal 'redirect'
     if (Test-Path "$root\redirect") { throw 'Upgrade redirected' }
     if ($signed) {
         $message = Join-Path $target 'unins000.msg'
         if (Test-Path -LiteralPath $message) { throw 'Unexpected uninstaller messages on baseline' }
         Set-Content -LiteralPath $message -Value 'Synthetic message conflict'
         $saved = (Get-FileHash -LiteralPath $message).Hash
-        Invoke-PhaseCheck $file $flags -Refusal 'message_conflict'
+        Invoke-PhaseCheck $file $options -Refusal 'message_conflict'
         if ((Get-FileHash -LiteralPath $message).Hash -ne $saved) { throw 'Message conflict overwritten' }
         Move-Item -LiteralPath $message -Destination (Join-Path $root 'saved-message.txt')
     }
     $conflict = Join-Path $target 'notices\Inno-Setup.txt'
+    $savedNotice = Join-Path $root 'original-notice.txt'
+    if ($from081) { Move-Item -LiteralPath $conflict -Destination $savedNotice }
     if (Test-Path $conflict) { throw 'Unrecognised existing notice' }
     Set-Content -LiteralPath $conflict -Value 'Synthetic conflict'
     $conflictHash = (Get-FileHash $conflict).Hash
-    Invoke-PhaseCheck $file $flags -Refusal 'notice_conflict'
+    Invoke-PhaseCheck $file $options -Refusal 'notice_conflict'
     if ((Get-FileHash $conflict).Hash -ne $conflictHash) { throw 'Conflict overwritten' }
     Move-Item -LiteralPath $conflict -Destination (Join-Path $root 'saved-conflict.txt')
-    Confirm-Registration '0.8.0'
+    if ($from081) { Move-Item -LiteralPath $savedNotice -Destination $conflict }
+    Confirm-Registration $prior
     # A genuine edit to a baseline file must never be silently replaced.
     $readme = Join-Path $target 'README.md'
     $backup = Join-Path $root 'original-readme.md'
     Move-Item -LiteralPath $readme -Destination $backup
     Set-Content -LiteralPath $readme -Value 'Synthetic edited installation file'
     $edited = (Get-FileHash -LiteralPath $readme).Hash
-    Invoke-PhaseCheck $file $flags -Refusal 'changed_file'
+    Invoke-PhaseCheck $file $options -Refusal 'changed_file'
     if ((Get-FileHash -LiteralPath $readme).Hash -ne $edited) { throw 'Edited baseline file was replaced' }
     Move-Item -LiteralPath $readme -Destination (Join-Path $root 'saved-edit.md')
     Move-Item -LiteralPath $backup -Destination $readme
-    Confirm-Registration '0.8.0'
+    Confirm-Registration $prior
     Test-InstalledApp
-    Write-Output 'Previous app still works after rejected redirection, notice conflict and changed file'
-    $options = $flags
+    if ($from081) { Confirm-PreviousPayload '081' } else { Confirm-PreviousPayload '080' }
+    if (((Get-FileHash -LiteralPath $tracked).Hash -join ',') -ne $before) { throw 'Previous installation metadata changed' }
+    Confirm-Preservation
+    Write-Output "$prior still works after rejected redirection, notice conflict and changed file"
 } else {
-    Invoke-PhaseCheck $file ($flags + $dir) -Refusal 'missing_interpreter'
-    $withPython = $flags + ' /PYTHON="' + $python + '"'
     Invoke-PhaseCheck $file ($withPython + ' /DIR="' + $root + '"') -Refusal 'existing_directory'
     if ((Test-Path $target) -or (Test-Path $key)) { throw 'Refused setup left installation' }
     $options = $withPython + $dir
 }
-$sentinel = Join-Path $root 'synthetic.txt'
-$marker = Join-Path $target 'preserve.txt'
-Set-Content -LiteralPath $sentinel -Value 'Generated test data only'
-$original = (Get-FileHash $sentinel).Hash
-if ($Mode -eq 'Upgrade') { Copy-Item $sentinel $marker }
 Invoke-PhaseCheck $file ($options + ' /LOG="' + $root + '\install.log"')
 Confirm-Registration $version
 $uninstaller = Join-Path $target 'unins000.exe'
@@ -177,12 +238,12 @@ if ($signed -and !(Test-Path -LiteralPath "$target\unins000.msg" -PathType Leaf)
     throw 'Missing signed uninstaller message file'
 }
 foreach ($entry in $manifest.payload.PSObject.Properties) {
-    if ($entry.Name -in @('tools/preflight.py','tools/upgrade-080.txt')) { continue }
+    if ($entry.Name -in @('tools/preflight.py','tools/upgrade-080.txt','tools/upgrade-081.txt')) { continue }
     $relative = ($entry.Name -replace '^src/|^tools/', '') -replace '^licenses/', 'notices/'
     if ((Get-FileHash -LiteralPath (Join-Path $target $relative)).Hash -ne $entry.Value) { throw "Changed payload $relative" }
 }
-if ($Mode -eq 'Fresh' -and (Test-Path "$target\runtime")) { throw 'Unexpected runtime' }
-if ($Mode -eq 'Upgrade' -and (Get-FileHash $runtimeFile).Hash -ne $runtimeHash) { throw 'Runtime changed' }
+if (!$legacy -and (Test-Path "$target\runtime")) { throw 'Unexpected runtime' }
+if ($legacy -and (Get-FileHash $runtimeFile).Hash -ne $runtimeHash) { throw 'Runtime changed' }
 Invoke-PhaseCheck $file $options -Refusal 'same_version'
 Confirm-Registration $version
 Test-InstalledApp
@@ -192,9 +253,10 @@ if (Test-Path -LiteralPath $shortcut) {
     Invoke-PhaseCheck $link.TargetPath ($link.Arguments + ' --self-test')
     Write-Output 'Start menu launch command passed'
 } else { throw 'Missing Start menu shortcut' }
+if ($Mode -ne 'Fresh') { Confirm-Preservation }
 if ($Mode -eq 'Fresh') {
     $expected = @($manifest.payload.PSObject.Properties | Where-Object {
-        $_.Name -notin @('tools/preflight.py','tools/upgrade-080.txt')
+        $_.Name -notin @('tools/preflight.py','tools/upgrade-080.txt','tools/upgrade-081.txt')
     } | ForEach-Object { $_.Name -replace '^src/|^tools/', '' -replace '^licenses/', 'notices/' })
     $installed = @(Get-ChildItem -LiteralPath $target -File -Recurse -Force | ForEach-Object {
         $_.FullName.Substring($target.Length+1).Replace('\','/')
@@ -216,14 +278,16 @@ if ($Mode -eq 'Fresh') {
 Write-Output "$Mode $version payload, registration and application self-test passed"
 Invoke-PhaseCheck $uninstaller '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
 Wait-PhaseRemoval
-if ($Mode -eq 'Fresh') {
-    Invoke-PhaseCheck $file $options -Refusal 'preserved_directory'
+if (!$legacy) {
+    # After uninstall there is no registered location. Always target the
+    # occupied test directory, even when the upgrade itself omitted /DIR.
+    Invoke-PhaseCheck $file ($withPython + $dir) -Refusal 'preserved_directory'
     if ((Test-Path $key) -or (Test-Path $shortcut)) { throw 'Refused reinstall left registration' }
     if (!(Test-Path $python)) { throw 'External interpreter removed' }
 }
-foreach ($item in @($sentinel,$marker)) {
-    if ((Get-FileHash $item).Hash -ne $original) { throw 'Synthetic data changed' }
-}
+Confirm-Preservation
+$left = @(Get-ChildItem -LiteralPath $target -Recurse -Force -File)
+if ($left.Count -ne 1 -or $left[0].FullName -ne $marker) { throw 'Unexpected files after uninstall' }
 Write-Output "$Mode uninstall and preservation checks passed"
 
 if ((Get-FileHash $file).Hash -ne $hash) { throw 'Installer changed while testing' }
@@ -240,6 +304,8 @@ $record = [ordered]@{
     refusal_codes = $refusals
     processes = $processCodes
 }
+if ($legacy) { $record.baseline_setup_sha256 = (Get-FileHash -LiteralPath $old).Hash.ToLowerInvariant() }
+if ($from081) { $record.previous_setup_sha256 = $PreviousSHA256.ToLowerInvariant() }
 $folder = Join-Path $base 'build\online\checks'
 New-Item -ItemType Directory -Path $folder -Force | Out-Null
 $record | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $folder "$label-$Mode.json") -Encoding ASCII

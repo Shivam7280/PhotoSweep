@@ -1,5 +1,35 @@
 # Progress
 
+## Phase 19 - 0.8.3 source-only pre-release
+
+Aligned the project version, desktop title, packaging recipes, test harnesses, release notes and Windows source instructions. The source packager now checks an explicit documentation list, additional credential and home-directory patterns, linked output paths and the exact bytes of every archive entry. Setup verifies both upgrade manifests against their reviewed hashes before trusting their paths.
+
+All 91 local tests passed on Python 3.12 with warnings treated as errors. Dependency checks passed. The desktop entry point displayed version 0.8.3 and eight pages using a temporary history database. All test inputs were synthetic.
+
+Only the source ZIP and its checksum are intended for the [v0.8.3 pre-release](https://github.com/Shivam7280/PhotoSweep/releases/tag/v0.8.3). The private Windows installer tests below cover earlier 0.8.2 builds. Production signing, clean Windows 10 and 11 installation and upgrade testing, and final binary review remain pending.
+
+## Phase 18 - In-place 0.8.1 upgrades
+
+The private 0.8.2 Python installer upgrades both standalone 0.8.1 and installations that went through 0.8.0. Standalone upgrades require a trusted Python selection. Legacy upgrades reuse the original runtime. Setup verifies the registered path, version-specific file hashes, uninstall files and dependency imports before writing. The private build includes packaging changes after the published source tag.
+
+All 87 tests passed with warnings treated as errors. Dependency checks passed. On the Windows 11 development PC, fresh setup, the standalone upgrade and the chained upgrade passed. The original 0.8.0 baseline was installed separately and verified before resuming the chain. The three completed records contain 38 matching process exits. The earlier 0.8.2 build and its evidence remain separate.
+
+The first local and hosted standalone trials exposed a test error after successful upgrade and uninstall. The occupied-directory check omitted the destination, so setup installed to the default per-user folder. The local copy was identified by its exact file set, test interpreter and creation times and removed with its own uninstaller. The corrected test supplies the occupied path explicitly. Local checks found no registration, shortcut or default installation. Synthetic markers survived. Only generated media was used.
+
+After correction, a single private Windows Server 2025 job passed all four modes under a temporary standard user. All 50 process exits matched in 208 seconds. The 94-second failed attempt and the successful job are recorded separately. The temporary private draft, input ZIP and settings were removed. No hosted artifacts or caches remained. The private evidence and consumer test kit are in ignored build/phase18.
+
+The [release checklist](RELEASE.md) tracks the remaining clean Windows 10 and 11 interactive trials, trusted signing of setup and uninstaller, provider eligibility, matching source and final verification. The public v0.8.2 release remains source-only.
+
+## Phase 17 - Private 0.8.2 Windows installer (historical)
+
+Built the unsigned application-only installer from a fresh extraction of the published source. All 78 source files matched v0.8.2 at 0a1ed3a. The compiler signature and 11 engine inputs passed verification. Screening verified both setup digests and all 65 extracted members of the 0.8.0 and 0.8.2 installers. No unresolved privacy matches remained.
+
+Fresh install, shortcut launch, synthetic import and export, reinstall and removal passed locally with a dedicated Python 3.12 environment. Setup rejected an empty Python environment. The registered 0.8.0 installation upgraded in place using its existing runtime after three conflict refusals. That build excluded the private 0.8.1 edition from in-place migration. Tests confirmed the refused upgrade preserved its files, shortcut and startup. Removal and replacement in a new directory retained the generated marker.
+
+One private Windows Server 2025 trial passed all 22 process checks in 129 seconds under a verified standard user. The temporary draft, installer input and job variables were removed. No Actions artifacts or caches remained. All 81 regression tests and both pip checks passed. The [test procedure](WINDOWS_TESTING.md) covers clean snapshots, the new missing-dependency and replacement tests and the separate hosted workflow. Sanitized evidence and the clean-system test kit are local under ignored build/phase17.
+
+The [SignPath assessment](SIGNING.md) records the first-installer eligibility and trusted-build questions. Production signing and clean consumer Windows 10/11 validation remain pending. The public v0.8.2 release is unchanged and source-only.
+
 ## Phase 16 - 0.8.2 source release
 
 Prepared the 0.8.2 source package, release notes and checksum instructions. The desktop title, project metadata and packaging recipes agree on the version. The source generator checks the classifier digest and restricts packaging scripts to reviewed filenames. The read-only public Windows job checks the tag against the package version. The installer trial is an inactive template with separate private configuration. No Windows binary or installer test data belongs in the public release.

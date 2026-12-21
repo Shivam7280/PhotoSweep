@@ -1,4 +1,4 @@
-# PhotoSweep 0.8.2 release checklist
+# PhotoSweep 0.8.3 pre-release checklist
 
 **GitHub releases contain source only.** [Release notes](RELEASE_NOTES.md) and [component review](THIRD_PARTY.md) describe scope and limitations. Do not attach Windows installers, frozen application directories, native binary inventories or earlier dist contents to the public release.
 
@@ -19,7 +19,7 @@ git diff --cached --check
 
 The generator uses regular files committed at HEAD. It checks allowed paths, symlinks and common private-data patterns. It ignores working tree edits and untracked files. These checks cannot replace human review. A public build must use a clean working tree and a reviewed commit. The archive uses sorted entries, fixed ZIP timestamps and relative paths. Checksums may differ across compression implementations.
 
-Review the contents of `dist/public-source/PhotoSweep-0.8.2-source.zip` and its matching `.sha256`. Use a fresh extraction for validation. Compare every member with its Git blob. Test the extracted source and compare the published downloads with the approved local files. Keep the digest with the release record. A checksum alone does not prove provenance. The template for the release text is [RELEASE_NOTES.md](RELEASE_NOTES.md).
+Review the contents of `dist/public-source/PhotoSweep-0.8.3-source.zip` and its matching `.sha256`. Use a fresh extraction for validation. Compare every member with its Git blob. Test the extracted source and compare the published downloads with the approved local files. Keep the digest with the release record. A checksum alone does not prove provenance. For v0.8.3, verify successful branch and tag runs, mark the release as a pre-release and leave the latest stable download unchanged. The template for the release text is [RELEASE_NOTES.md](RELEASE_NOTES.md).
 
 ## GitHub publication gate
 
@@ -30,7 +30,7 @@ Review the contents of `dist/public-source/PhotoSweep-0.8.2-source.zip` and its 
 
 ## Private application-only Windows setup
 
-The scripts in this revision target 0.8.2. No installer is part of the 0.8.2 release. The earlier 0.8.1 test results below apply only to that separate private setup. The older frozen and online artifacts remain private. See [native dependency findings](NATIVE.md) and [the current license scope](THIRD_PARTY.md). The legacy script name online.py remains for continuity. The new setup neither installs packages nor invokes a network downloader.
+The v0.8.3 pre-release contains source only. No 0.8.3 installer is approved for distribution. The 0.8.2 installer was tested privately. The recipe in this tree targets 0.8.3 and requires its own validation. The earlier 0.8.1 evidence applies only to that separate setup. The older frozen and online artifacts remain private. See [native dependency findings](NATIVE.md) and [the current license scope](THIRD_PARTY.md). The legacy script name online.py remains for continuity. The new setup neither installs packages nor invokes a network downloader.
 
 Build on Windows x64 with the repository environment and the reviewed Inno Setup 7.1.1 x64 compiler. Verify a valid signature from Pyrsys B.V. before compiling. The builder checks 11 Inno inputs including the compiler, loader, setup templates and engine license. The license retains its original CRLF bytes. Preserve original engine notices. Recheck the engine distribution and associated files when changing compilers.
 
@@ -45,13 +45,13 @@ Get-AuthenticodeSignature $compiler
 .\tools\test-online.ps1 -Mode Upgrade
 ~~~
 
-Stop on failure. Inspect the installer hash and build/online/inventory.json. Two embedded inputs are used exclusively during setup. Check the remaining installed payload against the inventory. No dependency archives, audit reports or build directories belong in the distribution. Never share dist/private or temporary setup logs.
+Stop on failure. Inspect the installer hash and build/online/inventory.json. Three inputs are temporary during setup. They are preflight.py and the two upgrade manifests. Check the remaining installed payload against the inventory. No dependency archives, audit reports or build directories belong in the distribution. Never share dist/private or temporary setup logs.
 
 Fresh install requires a new directory and a trusted, independently prepared Python 3.12 x64 environment with python.exe, pythonw.exe and runtime packages. Choose the interpreter in setup or use /PYTHON="absolute path to python.exe" for silent installation. Setup uses isolated mode and tests native imports. Keep the environment accessible after installation. Removing PhotoSweep leaves that environment in place.
 
-For an upgrade close the application. Setup accepts the registered private 0.8.0 Python edition in its original location. It validates the baseline files against tools/upgrade-080.txt, rejects redirected destinations and conflicting notices, checks the runtime and appends to the previous Inno uninstall log. It reuses the existing runtime without copying, replacing or downloading libraries. The older launcher, provisioner and pinned list have different roles. Setup replaces launcher.py. The two unused legacy provisioning files remain covered by the original uninstall log. Same-version reinstalls and upgrades from different releases are refused. Future upgrades need a new baseline manifest, version handling and migration tests.
+Close PhotoSweep before upgrading. The current recipe accepts the registered 0.8.0 and 0.8.1 Python editions only at their existing location. A standalone 0.8.1 upgrade asks for the trusted external Python environment again. For an inherited runtime, setup verifies the old provisioner and package list, reuses the runtime and retains the original uninstall log. Direct 0.8.0 upgrades must have no existing Inno notice. The 0.8.1 notice must match its baseline hash. Changed or linked program files, mixed layouts and same-version installs stop setup.
 
-Use an isolated account with no existing Python edition. The upgrade harness requires the original private 0.8.0 online executable whose hash is pinned in the harness. That old installer still downloads packages with consent. The test checks rejected upgrades, confirms the baseline still works, upgrades without a directory override, verifies registration and installed hashes, runs the synthetic application test and checks uninstallation. A fresh run also checks the Start menu shortcut command. The optional ResumeBaseline argument is reserved for a verified, isolated Phase 15 baseline. The RuntimePython parameter selects a separate fresh-test environment. See WINDOWS_TESTING.md for the full procedure. The private frozen setup has a separate ID and is outside this upgrade path.
+Use an isolated test account without a Python edition already installed. See [Windows testing](WINDOWS_TESTING.md) for the full four-mode procedure and independently verified 0.8.1 digest. The legacy 0.8.0 setup needs permission to download the pinned packages. Reserve ResumeBaseline for a verified temporary Phase 18 installation of that version. The frozen setup uses a separate ID and has an independent release review.
 
 ## Private frozen Windows packaging and tests
 
@@ -73,21 +73,43 @@ Before distributing a binary, provide the exact matching sources and packaging i
 
 See [the code signing review](SIGNING.md) for current limitations, provider selection, certificate privacy, SDK verification and the opt-in build. Private builds remain unsigned by default. The automatic checks never publish or promote an installer. A future signed build must pass fresh and upgrade tests with the expected publisher and SDK verifier. The harness rejects signed-mode arguments for an unsigned candidate.
 
-Use [the Windows test procedure](WINDOWS_TESTING.md) for clean trials and interactive coverage. Prepare a private directory with the exact layout below. Verify each input against its original and keep the folder under ignored build output. The old 0.8.0 installer is held separately for authorized upgrade testing only. Do not package it with the candidate.
+Use [the Windows test procedure](WINDOWS_TESTING.md) for clean trials and interactive coverage. Prepare a private directory with the exact layout below. Verify each input against its original and keep the folder under ignored build output. Keep the 0.8.0 and 0.8.1 installers separate from this kit for authorized upgrade testing only.
 
 ~~~text
 WINDOWS_TESTING.md
 tools/test-online.ps1
 tools/verify-signature.ps1
 tools/upgrade-080.txt
+tools/upgrade-081.txt
 build/online/inventory.json
-dist/private/PhotoSweep-0.8.2-Windows-x64-Python.exe
-dist/private/PhotoSweep-0.8.2-Windows-x64-Python.exe.sha256
+dist/private/PhotoSweep-0.8.3-Windows-x64-Python.exe
+dist/private/PhotoSweep-0.8.3-Windows-x64-Python.exe.sha256
 ~~~
 
-The [hosted validation procedure](WINDOWS_TESTING.md#private-github-hosted-windows-trial) uses a separate, temporary three-entry private input for one automated Windows Server job. Keep both installers out of Git and out of all public assets. Revalidate each rebuilt or newly signed setup. For a future signed trial replace the unsigned-only input policy through a separate review. The [SignPath assessment](SIGNING.md#signpath-foundation-assessment) describes unresolved conditions. Production signing is pending.
+The [hosted validation procedure](WINDOWS_TESTING.md#private-github-hosted-windows-trial) uses a separate, temporary four-entry private input for one automated Windows Server job. Keep all three installers out of Git and out of all public assets. Revalidate each rebuilt or newly signed setup. For a future signed trial replace the unsigned-only input policy through a separate review. The [SignPath assessment](SIGNING.md#signpath-foundation-assessment) describes unresolved conditions. Production signing is pending.
 
-## Phase 15 automation results
+## Phase 18 private 0.8.2 candidate (historical)
+
+The application payload still reports 0.8.2. The packaging changes follow the v0.8.2 source release. Keep this unsigned candidate private. The public ZIP cannot reproduce the new installer. Preserve the existing tag and prepare a reviewed matching source revision before a binary release.
+
+- The new installer contains 31 installed files and three temporary inputs. The private screening run verified all 99 payload hashes across the original 0.8.0, 0.8.1 and revised 0.8.2 setups. No credential or personal-identifier patterns remained flagged.
+- Windows 11 Home build 26300 passed fresh install and reinstall, standalone 0.8.1 upgrade and the 0.8.0 through 0.8.1 upgrade. The local harness recorded 22 successful exits, three same-version refusals and 13 protected refusals. The initial 0.8.0 setup exited successfully before the harness resumed the chained trial.
+- The first hosted trial reached successful standalone upgrade and removal. The post-uninstall test omitted the target directory. It tested the default path and returned 0 instead of the expected 7. The corrected harness always supplies the occupied test directory for this check. The candidate bytes did not change.
+- A separately authorized retry on Windows Server 2025 build 26100 passed all four modes in 208 seconds without an Administrators SID. The job used Python 3.12.10, 13 pinned wheels, a separate empty environment and offscreen Qt. Dependency checks and native imports passed. All 50 exit codes matched. Thirty processes returned 0, four same-version refusals returned 1 and sixteen prerequisite or protection checks returned 7.
+- The temporary private draft, installer ZIP and four variables were removed. No Actions artifacts or caches remained. The only public downloads are source and its checksum. Ignored build/phase18 contains validation.json, the first job diagnostics, the successful job records and the consumer-kit directory. These tests establish automated behavior for the specified unsigned installer only.
+
+## Phase 17 automation results (historical)
+
+The private unsigned 0.8.2 setup was built from a fresh extraction of the published ZIP. All 78 files matched tag v0.8.2 at 0a1ed3a. The reviewed compiler and 11 engine inputs passed verification. The build contained 33 project inputs including two temporary checks. Setup product name, version, unsigned state and SHA-256 matched the private evidence. Keep the digest and the executable outside Git.
+
+- A local Windows 11 Home build 26300 trial used a new runtime with 13 hash-verified wheels and a separate empty Python 3.12 environment. The missing dependencies produced exit 7. The prepared runtime passed the fresh trial and remained functional after uninstall.
+- The Windows 11 development PC also passed the 0.8.0 upgrade, including rejection of redirected, conflicting and modified destinations. Across all three local trials 40 expected process results matched. Only the synthetic markers remained in four test locations. Registration and shortcut checks were clear. The external runtime remained usable.
+- A private GitHub-hosted Windows Server 2025 build 26100 job ran both real setups under a temporary standard user with Python 3.12.10 and offscreen Qt. The 129-second run matched all 22 expected results. Fourteen successful processes returned 0, two same-version refusals returned 1, and six prerequisite or conflict refusals returned 7. The original 0.8.0 upgraded in place. The private draft, asset and temporary settings were removed. No Actions artifacts or caches remained.
+- The local 0.8.1 trial confirmed that the installer refuses in-place migration. The old application launched again with unchanged hashes. Its removal preserved synthetic data. Setup refused the occupied folder and installed 0.8.2 in a new location.
+- The local validation.json under ignored build/phase17 records the source commit, exact digests, 40 local and 22 hosted results. The separate consumer-kit directory contains the matching unsigned setup, verification material, test scripts and procedure.
+- These trials do not establish clean consumer OS or interactive compatibility. Follow [Windows testing](WINDOWS_TESTING.md) on pristine Windows 10 and 11 x64 snapshots. A newly signed or rebuilt installer needs its own results.
+
+## Phase 15 automation results (historical)
 
 The previous unsigned 0.8.1 installer passed local restricted-PATH tests on Windows 11 Home build 26300 and a separate GitHub-hosted windows-2025 job on Windows Server build 26100. The baseline SHA-256 was 3c02f1ec855aa5a29b7495d6115aafd1d2bcf6b516c5abae5d57a2d6b072990f. The hosted job used Python 3.12.10 x64 and offscreen Qt. It ran for 157 seconds. These checks exercise automated startup, including the command from the registered shortcut. They do not establish interactive shell behavior or clean consumer OS compatibility.
 
@@ -138,11 +160,10 @@ These were isolated installations on a development PC with a restricted process 
 ## Binary release gate
 
 - [x] The Python edition removes runtime downloads and bundles the engine notice. See the [historical native evidence](NATIVE.md).
-- [x] Exercise the unsigned setup pair in a private hosted Windows Server job with a standard account and verify recorded exit codes.
+- [x] Verify fresh setup, the direct 0.8.0 upgrade and both 0.8.1 upgrade paths under a standard user on Windows Server with the unsigned Phase 18 candidate.
+- [ ] Build from a reviewed matching source revision and repeat all binary checks for that exact installer. Keep earlier private candidates separate from v0.8.3.
 - [ ] For the Python edition, confirm prerequisite handling, failure recovery, shortcut launch, removal and reinstall on clean systems. Do not attach the old frozen setup.
-- [ ] For the frozen edition, complete the component-specific source and redistribution checks below before reconsidering that build.
-
-- [ ] Resolve all [native redistribution findings](THIRD_PARTY.md), including actual FFmpeg codec dependencies, corresponding source and Qt notices. Regenerate the frozen-file inventory.
+- [ ] For the frozen edition only, resolve all [native redistribution findings](THIRD_PARTY.md), including actual FFmpeg codec dependencies, corresponding source and Qt notices. Regenerate the frozen-file inventory.
 - [ ] Repeat fresh installation, upgrade and removal in clean Windows 10 and 11 x64 environments without development tools. Repeat with and without the optional external tools and manually check launch and exports.
 - [x] Review signing approaches and verify the signature checker using a trusted compiler, an incorrect publisher and unsigned setup.
 - [ ] Select an approved public identity, sign the installer and uninstaller, verify timestamps and repeat validation on the exact final bytes. Keep all credentials outside the repository.

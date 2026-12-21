@@ -37,9 +37,12 @@ def check_lock(text):
         raise ValueError(f"Missing wheels for {sorted(pending)}")
 
 
+SETUP_ONLY = ("tools/preflight.py", "tools/upgrade-080.txt", "tools/upgrade-081.txt")
+
+
 def inventory():
     paths = [f"src/photosweep/{name}.py" for name in MODULES] + [
-        "src/photosweep/layout.onnx", "tools/launcher.py", "tools/preflight.py", "tools/upgrade-080.txt",
+        "src/photosweep/layout.onnx", "tools/launcher.py", *SETUP_ONLY,
         "licenses/Inno-Setup.txt", "tools/train_classifier.py", "LICENSE",
         "README.md", "THIRD_PARTY.md", "SECURITY.md", "pyproject.toml",
         "licenses/GPL-2.0.txt", "licenses/LGPL-2.1.txt", "licenses/LGPL-3.0.txt",
@@ -154,7 +157,7 @@ def build(compiler, *, sign_tool=None, certificate=None, timestamp=None):
     work.mkdir(parents=True, exist_ok=True)
     lines = []
     for name in entries:
-        if name in {"tools/preflight.py", "tools/upgrade-080.txt"}:
+        if name in SETUP_ONLY:
             continue
         dest = r"{app}\photosweep" if name.startswith("src/") else "{app}"
         if name.startswith("licenses/"):

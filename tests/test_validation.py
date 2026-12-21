@@ -43,13 +43,15 @@ def test_private_kit_guards(tmp_path, monkeypatch):
     fetch = script("fetch_validation.py")
     unpack = fetch["unpack_verified"]
     base, new = fetch["BASELINE"], fetch["CANDIDATE"]
-    pins = {base: sha256(b"old").hexdigest(), new: sha256(b"new").hexdigest()}
+    previous = fetch["PREVIOUS"]
+    pins = {base: sha256(b"old").hexdigest(), previous: sha256(b"previous").hexdigest(), new: sha256(b"new").hexdigest()}
     monkeypatch.setitem(unpack.__globals__, "PINS", pins)
 
-    def bundle(content=b"new", extra=False):
+    def bundle(content=b"new", extra=False, old=b"previous"):
         stream = BytesIO()
         with ZipFile(stream, "w") as z:
             z.writestr(base, b"old")
+            z.writestr(previous, old)
             z.writestr(new, content)
             z.writestr(fetch["INDEX"], json.dumps({"installer_sha256": pins[new], "signing": "unsigned"}))
             if extra:
@@ -64,9 +66,12 @@ def test_private_kit_guards(tmp_path, monkeypatch):
         unpack(bundle(extra=True), tmp_path)
     with pytest.raises(ValueError, match="SHA-256"):
         unpack(bundle(b"changed"), tmp_path)
+    with pytest.raises(ValueError, match="SHA-256"):
+        unpack(bundle(old=b"wrong previous"), tmp_path)
     assert not list(tmp_path.iterdir())
     valid = bundle()
     unpack(valid, tmp_path)
+    assert (tmp_path / (previous + ".sha256")).read_text().strip() == pins[previous]
     assert (tmp_path / new).read_bytes() == b"new"
     with pytest.raises(FileExistsError):
         unpack(valid, tmp_path)
@@ -75,6 +80,7 @@ def test_private_kit_guards(tmp_path, monkeypatch):
 def test_manual_private_workflow(monkeypatch):
     monkeypatch.setenv("VALIDATION_REPOSITORY", "owner/trial")
     monkeypatch.delenv("CANDIDATE_SHA256", raising=False)
+    monkeypatch.delenv("PREVIOUS_SHA256", raising=False)
     monkeypatch.delenv("KIT_SHA256", raising=False)
     fetch = script("fetch_validation.py")
     assert fetch["PINS"] == script("scan_installer.py")["PINS"]
@@ -86,9 +92,11 @@ def test_manual_private_workflow(monkeypatch):
     for forbidden in ("push:", "pull_request", "upload-artifact", "cache:", "actions: write"):
         assert forbidden not in wf
     host = (ROOT / "tools/hosted_validation.ps1").read_text("utf-8-sig")
+    assert "vars.PREVIOUS_SHA256" in wf and "'Fresh','Upgrade081','Upgrade','Chain081'" in host
     assert "-Credential $login -LoadUserProfile" in host and "Register-ScheduledTask" not in host
     assert "S-1-5-32-544" in host and "S-1-5-32-545" in host
     process = (ROOT / "tools/test-online.ps1").read_text()
+    assert "($withPython + $dir) -Refusal 'preserved_directory'" in process
     assert "duration_ms=$timer.ElapsedMilliseconds" in process and "started_utc=$started" in process
     assert "TotalSeconds -gt 60" in host and "TotalMinutes -ge 13" in host
     monkeypatch.setenv("ASSET_ID", "123")
@@ -121,5 +129,105 @@ def test_standard_account_guard_and_startup_log(tmp_path):
     log = (tmp_path / "trial.log").read_text("utf-8-sig")
     assert "Checking standard account token" in log
     assert "Expected an isolated local standard user" in log
-    assert "Finished both trials" not in log
+    assert "Finished all four trials" not in log
     assert not (tmp_path / "runtime").exists()
+
+
+@pytest.mark.parametrize(("arguments", "message"), [
+    (["-Mode", "Upgrade081"], "Only Upgrade081"),
+    (["-Mode", "Chain081"], "Only Upgrade081"),
+    (["-Mode", "Fresh", "-PreviousSHA256", "a" * 64], "Only Upgrade081"),
+    (["-Mode", "Upgrade", "-EmptyPython", "empty"], "Legacy upgrades use"),
+])
+def test_installer_trial_rejects_unsafe_combinations(tmp_path, arguments, message):
+    pwsh = shutil.which("pwsh")
+    if not pwsh or sys.platform != "win32":
+        pytest.skip("Windows PowerShell 7 required")
+    # The isolated copy has no executable or inventory. Reject the arguments before
+    # accessing the Windows installation or creating any test state.
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    script_path = tools / "test-online.ps1"
+    shutil.copyfile(ROOT / "tools" / script_path.name, script_path)
+    result = subprocess.run(
+        [pwsh, "-NoProfile", "-NonInteractive", "-File", str(script_path), *arguments],
+        cwd=tmp_path, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=30,
+    )
+    assert result.returncode != 0
+    assert message in result.stderr
+    assert list(tmp_path.iterdir()) == [tools]
+
+
+def test_upgrade_missing_runtime_preserves_existing_installation(tmp_path):
+    check_upgrade = script("preflight.py")["check_upgrade"]
+    app = tmp_path / "synthetic installation"
+    app.mkdir()
+    files = {"unins000.exe": b"program", "unins000.dat": b"log", "launcher.py": b"test"}
+    for name, content in files.items():
+        (app / name).write_bytes(content)
+    manifest = sha256(files["launcher.py"]).hexdigest() + "  launcher.py"
+    with pytest.raises(ValueError, match="Missing previous runtime"):
+        check_upgrade(app, manifest)
+    assert {file.name: file.read_bytes() for file in app.iterdir()} == files
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_081_layout_checks_are_read_only(tmp_path, monkeypatch, legacy):
+    check = script("preflight.py")["check_upgrade"]
+    monkeypatch.setitem(check.__globals__, "__file__", str(tmp_path / "preflight.py"))
+    root = tmp_path / "App"
+    (root / "notices").mkdir(parents=True)
+    notice = "notices/Inno-Setup.txt"
+    for name in ("launcher.py", notice, "unins000.exe", "unins000.dat", "unrelated.txt"):
+        (root / name).write_bytes(b"original")
+    digest = sha256(b"original").hexdigest()
+    manifest = f"{digest}  launcher.py\n{digest}  {notice}"
+    args = {"version": "0.8.1", "installed_runtime": legacy}
+    if legacy:
+        (tmp_path / "upgrade-080.txt").write_text(f"{digest}  provision.py\n{digest}  windows-runtime.txt")
+        legacy_file = tmp_path / "upgrade-080.txt"
+        monkeypatch.setitem(check.__globals__["BASELINES"], "0.8.0",
+                            (legacy_file.name, sha256(legacy_file.read_bytes()).hexdigest()))
+        with pytest.raises(ValueError, match="Missing previous runtime"):
+            check(root, manifest, **args)
+        (root / "runtime").mkdir()
+        for name in ("provision.py", "windows-runtime.txt"):
+            with pytest.raises(FileNotFoundError):
+                check(root, manifest, **args)
+            (root / name).write_bytes(b"original")
+        (root / "provision.py").write_bytes(b"edited")
+        with pytest.raises(ValueError, match="Changed"):
+            check(root, manifest, **args)
+        (root / "provision.py").write_bytes(b"original")
+    check(root, manifest, **args)
+    with pytest.raises(ValueError, match="Unknown upgrade"):
+        check(root, manifest, version="0.8.2", installed_runtime=legacy)
+    (root / notice).write_bytes(b"edited")
+    with pytest.raises(ValueError, match="Changed"):
+        check(root, manifest, **args)
+    assert (root / notice).read_bytes() == b"edited"
+    (root / notice).write_bytes(b"original")
+    assert all(p.read_bytes() == b"original" for p in root.rglob("*") if p.is_file())
+
+
+@pytest.mark.parametrize("unexpected", ["runtime", "provision.py", "windows-runtime.txt"])
+def test_081_rejects_mixed_runtime(tmp_path, unexpected):
+    check = script("preflight.py")["check_upgrade"]
+    for name in ("unins000.exe", "unins000.dat", unexpected):
+        (tmp_path / name).write_bytes(b"preserve")
+    with pytest.raises(ValueError, match="Mixed runtime"):
+        check(tmp_path, "", version="0.8.1", installed_runtime=False)
+    assert (tmp_path / unexpected).read_bytes() == b"preserve"
+
+
+@pytest.mark.parametrize("version", ["0.8.0", "0.8.1"])
+def test_setup_requires_the_complete_reviewed_manifest(version, tmp_path, monkeypatch):
+    load = script("preflight.py")["load_manifest"]
+    original = load(version)
+    assert "  launcher.py" in original
+    monkeypatch.setitem(load.__globals__, "__file__", str(tmp_path / "preflight.py"))
+    file = tmp_path / load.__globals__["BASELINES"][version][0]
+    for invalid in (b"", original.splitlines()[0].encode("ascii"), b"changed"):
+        file.write_bytes(invalid)
+        with pytest.raises(ValueError, match="Unexpected upgrade manifest"):
+            load(version)

@@ -51,7 +51,7 @@ $oldPython = $env:PYTHONPATH
 try {
     $env:Path = "$env:SystemRoot\system32;$env:SystemRoot"
     $env:PYTHONPATH = ""
-    $candidate = "0.8.2"
+    $candidate = "0.8.3"
     if ($Mode -eq "Upgrade") {
         $null = Get-VerifiedSetup $candidate
         Install-Candidate "0.7.0" $true

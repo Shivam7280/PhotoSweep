@@ -41,10 +41,20 @@ function Invoke-StandardTrial {
     if ($LASTEXITCODE) { throw 'Dependency check failed' }
     & $exe -I -B -c 'import sys, av, cv2, imagehash, numpy, onnxruntime, pywt, scipy.fftpack; from PIL import Image; from PySide6 import QtWidgets, QtSvgWidgets; assert sys.version_info[:2] == (3,12) and sys.maxsize > 2**32; print("Native dependency imports passed", sys.version.split()[0])'
     if ($LASTEXITCODE) { throw 'Native import check failed' }
-    foreach ($mode in 'Fresh','Upgrade') {
+    $empty = Join-Path $root 'empty-runtime'
+    & $Python -I -B -m venv --without-pip $empty
+    if ($LASTEXITCODE) { throw 'Empty venv failed' }
+    $pin = Join-Path $root 'dist\private\PhotoSweep-0.8.1-Windows-x64-Python.exe.sha256'
+    foreach ($mode in 'Fresh','Upgrade081','Upgrade','Chain081') {
         Write-Output "Starting $mode trial"
         $options = @{}
-        if ($mode -eq 'Fresh') { $options.RuntimePython = $exe }
+        if ($mode -in 'Fresh','Upgrade081') {
+            $options.RuntimePython = $exe
+            $options.EmptyPython = Join-Path $empty 'Scripts\python.exe'
+        }
+        if ($mode -in 'Upgrade081','Chain081') {
+            $options.PreviousSHA256 = (Get-Content -LiteralPath $pin -Raw).Trim()
+        }
         & "$PSScriptRoot\test-online.ps1" -Mode $mode @options
         $records = @(Get-ChildItem -LiteralPath "$root\build\online\checks" -Filter "*-$mode.json")
         if ($records.Count -ne 1) { throw 'Missing test record' }
@@ -59,7 +69,7 @@ if ($ExpectedSid) {
         Invoke-StandardTrial *>&1 | ForEach-Object {
             [IO.File]::AppendAllText("$root\trial.log", ([string]$_ + [Environment]::NewLine))
         }
-        'Finished both trials' | Add-Content -LiteralPath "$root\trial.log"
+        'Finished all four trials' | Add-Content -LiteralPath "$root\trial.log"
         exit 0
     } catch {
         $line = $_.InvocationInfo.ScriptLineNumber
@@ -123,7 +133,7 @@ try {
             throw 'Trial exceeded startup or runtime limit'
         }
     } until ($finished)
-    if ($process.ExitCode -ne 0 -or !$printed -or $lines[-1] -ne 'Finished both trials') {
+    if ($process.ExitCode -ne 0 -or !$printed -or $lines[-1] -ne 'Finished all four trials') {
         throw "Standard trial failed ($($process.ExitCode))"
     }
     "Private automated Windows Server trial passed under a standard account. Clean consumer Windows remains pending." >> $env:GITHUB_STEP_SUMMARY

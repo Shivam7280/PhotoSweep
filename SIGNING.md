@@ -1,6 +1,6 @@
 # Windows signing review
 
-PhotoSweep v0.8.2 is a source-only release. The earlier application-only 0.8.1 setup remains private and unsigned. Keep test binaries, checksums and logs private. The only authorized hosted test uses a temporary, unpublished input in an isolated private repository. No workflow signs or publishes the installers.
+PhotoSweep v0.8.3 is a source-only pre-release. Production signing and clean Windows testing are pending. The Phase 17 setup used commit 0a1ed3a. The private Phase 18 candidate includes later packaging changes and remains unsigned. The read-only store check found no available signing certificate or approved timestamp endpoint. Keep test binaries, checksums and logs private. The only authorized hosted test uses a temporary, unpublished input in an isolated private repository. No workflow signs or publishes the installers.
 
 ## Recommendation for a solo maintainer
 
@@ -16,13 +16,24 @@ Review the publisher name, cost and renewal process before buying. No purchase o
 
 ## SignPath Foundation assessment
 
-Eligibility is unconfirmed. The [Foundation's draft conditions](https://signpath.org/terms) and [application](https://signpath.org/apply) distinguish a free service account from signing under the Foundation's publisher identity. No application or request for a signature has been made.
+**As of 21 December 2026, eligibility is unconfirmed.** The [draft conditions](https://signpath.org/terms) apply separate tests to free service access and signing under the Foundation's publisher identity. No application has been submitted, no endorsement is claimed and no signing service was enabled.
 
-- PhotoSweep has maintained, documented [GPL-3.0-only](https://opensource.org/license/gpl-3.0) source and [public releases](https://github.com/Shivam7280/PhotoSweep/releases). The releases are source-only. The terms require a prior release in the intended signing format. Ask whether the first Windows installer can qualify before applying. Keep the unvalidated setup private.
-- The Foundation evaluates reputation and control for executable projects. There is little public adoption evidence yet. The draft gives no guaranteed acceptance threshold. Provide verifiable release history, community activity and genuine usage information when available.
-- Confirm acceptance of the exact [Inno Setup engine license](licenses/Inno-Setup.txt) and all distributed components under the open-source requirements. Permission to redistribute an engine and eligibility for this service are separate questions. The application-only package excludes the Python runtime, wheels and optional external tools. Never submit upstream tools or libraries for signing as PhotoSweep.
-- Confirm MFA on both services, repository ownership, contributor review and who approves each signing request. Confirm how the proposed solo maintainer roles are handled. Keep the [Code signing policy](CODE_SIGNING_POLICY.md) linked from the home and download pages. Add the required provider attribution only after acceptance. Review user-visible installation changes, removal instructions and privacy terms.
-- Use a source-verifiable automated build from reviewed, versioned packaging inputs, enforce product name and consistent version metadata, and require manual approval. Agree with the provider on handling both the Inno uninstaller and final setup. Running previously built files through the private test workflow provides no build provenance. The Windows store integration below is independent of SignPath.
+| Requirement | Evidence and remaining action |
+| --- | --- |
+| Maintenance and documentation | [PhotoSweep](https://github.com/Shivam7280/PhotoSweep) has three stable source releases through [0.8.2](https://github.com/Shivam7280/PhotoSweep/releases/tag/v0.8.2). The release page describes functionality, installation and limitations. |
+| Prior release and reputation | All public releases are source-only. There is no public installer release in the requested format. Ask whether the Foundation will consider a first Windows release and what evidence it accepts. The project has limited evidence of adoption and the draft sets no numerical acceptance threshold. Keep all private builds private. |
+| Components | PhotoSweep code and the synthetic model use [GPL-3.0-only](https://opensource.org/license/gpl-3.0). The setup excludes the Python runtime, wheels and optional external tools. It contains the Inno Setup engine and its [license](https://jrsoftware.org/files/is/license.txt). Confirm the Foundation accepts that license and the exact installer components under its open-source criteria. Redistribution permission alone cannot answer this. Do not request signatures for third-party tools. |
+| Disclosure and controls | The README and v0.8.2 download page link the [Code signing policy](CODE_SIGNING_POLICY.md). It describes local processing, installation changes, removal and the proposed roles. Confirm MFA on both services, ownership, outside contributor review, solo approval arrangements and manual authorization of every signature. Add provider attribution only after acceptance. |
+| Build origin | Phase 18 uses a local build with packaging changes after the source tag. A future public build needs a reviewed matching source revision. The private runner checked the prebuilt EXE. [SignPath origin verification](https://docs.signpath.io/origin-verification/) requires a trusted build. Its [GitHub connector](https://docs.signpath.io/trusted-build-systems/github) checks workflow provenance and artifact storage. All jobs leading to an OSS signing request must run on GitHub-hosted agents. Arrange a source-built pipeline that preserves confidentiality before enabling any artifact transfer. |
+| Binary controls | The setup metadata was checked for PhotoSweep and 0.8.2. Require matching metadata restrictions in SignPath, establish a process for signing the Inno uninstaller and setup, then verify the approved publisher, timestamp and final bytes. The local Windows certificate-store option is independent of this service. |
+
+### Questions for a future application
+
+The maintainer may use these questions when requesting clarification through [SignPath Foundation](https://signpath.org/apply). No installer, project token or private log is needed for the inquiry.
+
+1. Can the Foundation assess a first Windows installer backed by three source releases and private automated installation evidence? Which reputation evidence would be useful?
+2. Is the unmodified Inno Setup 7.1.1 engine acceptable, and how should its generated uninstaller be approved before compiling and signing the outer installer?
+3. Can one maintainer act as author, reviewer of outside work and signing approver? Which private GitHub build arrangements satisfy origin verification without exposing unsigned files?
 
 ## Local store configuration
 
@@ -45,4 +56,4 @@ if ($LASTEXITCODE) { throw 'Signed build failed' }
 
 The [verification helper](tools/verify-signature.ps1) requires embedded Authenticode, a valid Windows trust result, the exact expected publisher certificate and a timestamp. SignTool verify /pa /all /tw must exit zero. It checks the reviewed SDK table for one SHA-256 RFC 3161 signature. Treat different tool output or additional signatures as a reason to review the verifier. Check trust on a clean system without private roots. A valid local trust result alone does not demonstrate public trust.
 
-Run both [installation trials](WINDOWS_TESTING.md) on the resulting bytes. Pass the same expected signer and trusted tool to the harness. Verify the installed uninstaller as well as the setup. Recheck after any signing, rebuild, certificate change or modification. Keep an independent copy of the approved installer checksum for the release decision.
+Run all four [installation trials](WINDOWS_TESTING.md) on the resulting bytes. Pass the same expected signer and trusted tool to the harness. Verify the installed uninstaller as well as the setup. Recheck after any signing, rebuild, certificate change or modification. Keep an independent copy of the approved installer checksum for the release decision.

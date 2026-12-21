@@ -27,4 +27,10 @@
 
 16. **0.8.2 source release.** Review the source archive against Git, validate branch and tag checks, then verify the published source ZIP and checksum. Windows binaries remain private.
 
+17. **Private 0.8.2 installer validation.** The earlier build passed fresh installation, 0.8.0 upgrade and 0.8.1 removal and replacement tests. Clean consumer Windows images, production signing and the provider eligibility decision remain outstanding.
+
+18. **In-place 0.8.1 upgrades.** The private 0.8.2 candidate passed automated tests for standalone and inherited installations on Windows 11 and under a standard account on Windows Server. Keep the first public installer pending until the matching source, clean-system results, publisher identity and final signed bytes are reviewed.
+
+19. **0.8.3 source-only pre-release.** Audit the private upgrade tooling, tighten source packaging and verify the published source and checksum. Production signing and clean Windows 10 and 11 tests remain pending.
+
 Follow the [release checklist](RELEASE.md) for a source-only release. Keep installers private until the binary gate is complete.

@@ -2,7 +2,9 @@
 
 import hashlib
 import re
+import stat
 import subprocess
+from tempfile import TemporaryDirectory
 import tomllib
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -11,19 +13,23 @@ ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
 PREFIX = f"PhotoSweep-{VERSION}"
 MODEL = "fcaa666d2b3ac84acd0d72ce84814d0a1fcc7b4de43ca255e522953a57fa9fac"
+DOCUMENTS = {name + ".md" for name in """
+    AGENTS ARCHITECTURE CHANGELOG CODE_SIGNING_POLICY CONTRIBUTING NATIVE PERFORMANCE PROGRESS
+    README RELEASE RELEASE_NOTES ROADMAP SECURITY SIGNING THIRD_PARTY WINDOWS_TESTING
+""".split()}
 ALLOWED = re.compile(
-    r"(?:[A-Z_]+\.md|LICENSE|\.gitignore|\.gitattributes|pyproject\.toml|licenses/(?:L?GPL-[0-9.]+|Inno-Setup)\.txt"
+    r"(?:LICENSE|\.gitignore|\.gitattributes|pyproject\.toml|licenses/(?:L?GPL-[0-9.]+|Inno-Setup)\.txt"
     r"|src/photosweep/(?:[a-z_]+\.py|layout\.onnx)|tests/test_[a-z_]+\.py"
     r"|tools/(?:installer-validation\.yml|(?:audit_bundle|benchmark|fetch_validation|freeze|launcher|online|"
     r"preflight|scan_installer|source_release|train_classifier|wheel_audit)\.py|test-(?:installer|online)\.ps1|"
     r"(?:build|verify-signature|hosted_validation)\.ps1|(?:installer|online)\.iss|"
-    r"upgrade-080\.txt|windows-runtime\.txt|release-requirements\.txt)"
+    r"upgrade-08[01]\.txt|windows-runtime\.txt|release-requirements\.txt)"
     r"|\.github/(?:workflows/windows\.yml|ISSUE_TEMPLATE/(?:bug|feature)\.md|PULL_REQUEST_TEMPLATE\.md))"
 )
 
 
 def validate(name, data):
-    if not ALLOWED.fullmatch(name) or len(data) > 2_000_000:
+    if (name not in DOCUMENTS and not ALLOWED.fullmatch(name)) or len(data) > 2_000_000:
         raise ValueError(f"Review unexpected source file: {name}")
     if name.endswith(".onnx"):
         if hashlib.sha256(data).hexdigest() != MODEL:
@@ -36,7 +42,8 @@ def validate(name, data):
         if len(path.parts) > 1 and any(s.casefold() in text.casefold()
                                        for s in (str(path), path.as_posix())):
             raise ValueError(f"Local path in {name}")
-    if re.search(r"(?i)(?:[a-z]:[\\/]users[\\/]|-----BEGIN [A-Z ]*PRIVATE KEY-----|"
+    if re.search(r"(?i)(?:/(?:home|users)/[\w.-]+/|https?://[^\s/@]+@|"
+                 r"[a-z]:[\\/]users[\\/]|-----BEGIN [A-Z ]*PRIVATE KEY-----|"
                  r"github_pat_[a-z0-9_]{30,}|gh[pousr]_[a-z0-9]{30,})", text):
         raise ValueError(f"Review possible private data in {name}")
 
@@ -53,8 +60,10 @@ def source_paths():
             raise ValueError(f"Unexpected source entry: {name}")
         blobs[name] = oid
     names = sorted(blobs)
-    required = {"LICENSE", "README.md", "pyproject.toml", "src/photosweep/layout.onnx",
-                "tools/train_classifier.py", "THIRD_PARTY.md", "RELEASE_NOTES.md"}
+    required = DOCUMENTS | {
+        "LICENSE", "pyproject.toml", "src/photosweep/layout.onnx", "tools/train_classifier.py",
+        "tools/upgrade-080.txt", "tools/upgrade-081.txt", "tools/release-requirements.txt",
+    }
     if not required.issubset(names):
         raise ValueError(f"Missing files: {sorted(required.difference(names))}")
     for name in names:
@@ -65,10 +74,19 @@ def source_paths():
         yield name, data
 
 
-def build(output):
-    files = list(source_paths())
-    output.mkdir(parents=True, exist_ok=True)
-    archive = output / f"{PREFIX}-source.zip"
+def check_output(path):
+    for part in (*reversed(path.parents), path):
+        try:
+            info = part.lstat()
+        except FileNotFoundError:
+            continue
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError("Linked source output path")
+        if part == path and (not stat.S_ISREG(info.st_mode) or info.st_nlink != 1):
+            raise ValueError("Unsafe source output file")
+
+
+def write_archive(files, archive):
     with zipfile.ZipFile(archive, "w") as bundle:
         for name, data in files:
             item = zipfile.ZipInfo(str(PurePosixPath(PREFIX, name)))
@@ -76,11 +94,30 @@ def build(output):
             item.external_attr = 0o100644 << 16
             bundle.writestr(item, data, compress_type=zipfile.ZIP_DEFLATED)
     with zipfile.ZipFile(archive) as bundle:
-        if bundle.testzip() or len(bundle.namelist()) != len(files):
+        if bundle.namelist() != [str(PurePosixPath(PREFIX, name)) for name, _ in files]:
             raise ValueError("Source archive verification failed")
+        for item, (_, expected) in zip(bundle.infolist(), files, strict=True):
+            if bundle.read(item) != expected:
+                raise ValueError("Archived bytes differ from Git")
     checksum = hashlib.sha256(archive.read_bytes()).hexdigest()
-    (output / (archive.name + ".sha256")).write_text(
+    archive.with_suffix(".zip.sha256").write_text(
         f"{checksum}  {archive.name}\n", encoding="ascii", newline="\n")
+    return checksum
+
+
+def build(output):
+    files = list(source_paths())
+    archive = output / f"{PREFIX}-source.zip"
+    sidecar = archive.with_suffix(".zip.sha256")
+    for path in (archive, sidecar):
+        check_output(path)
+    output.mkdir(parents=True, exist_ok=True)
+    # Avoid truncating an existing file through a link or publishing a partial ZIP.
+    with TemporaryDirectory(dir=output) as folder:
+        staged = Path(folder) / archive.name
+        checksum = write_archive(files, staged)
+        staged.replace(archive)
+        staged.with_suffix(".zip.sha256").replace(sidecar)
     print(f"{len(files)} allowed file paths | {archive.name} | {checksum}")
 
 
