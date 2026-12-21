@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.8.1 · Source release candidate
+## 0.8.2 · Source release
+
+- Check the classifier digest and reject unexpected packaging scripts and binary content in source text files.
+- Protect linked uninstaller files and detect missing runtimes in the private Windows setup.
+- Add opt-in Windows certificate-store checks, an isolated installer trial template and standard-user verification.
+- Document clean Windows testing and signing requirements. Public downloads remain source-only.
+
+## 0.8.1 · Source release
 
 - Install PhotoSweep with a separately prepared Python 3.12 x64 environment.
 - Upgrade the private 0.8.0 Python edition in place after verifying the original application files.

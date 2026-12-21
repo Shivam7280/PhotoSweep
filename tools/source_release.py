@@ -10,10 +10,14 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 VERSION = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
 PREFIX = f"PhotoSweep-{VERSION}"
+MODEL = "fcaa666d2b3ac84acd0d72ce84814d0a1fcc7b4de43ca255e522953a57fa9fac"
 ALLOWED = re.compile(
     r"(?:[A-Z_]+\.md|LICENSE|\.gitignore|\.gitattributes|pyproject\.toml|licenses/(?:L?GPL-[0-9.]+|Inno-Setup)\.txt"
     r"|src/photosweep/(?:[a-z_]+\.py|layout\.onnx)|tests/test_[a-z_]+\.py"
-    r"|tools/(?:[a-z_]+\.py|test-(?:installer|online)\.ps1|build\.ps1|(?:installer|online)\.iss|upgrade-080\.txt|windows-runtime\.txt|release-requirements\.txt)"
+    r"|tools/(?:installer-validation\.yml|(?:audit_bundle|benchmark|fetch_validation|freeze|launcher|online|"
+    r"preflight|scan_installer|source_release|train_classifier|wheel_audit)\.py|test-(?:installer|online)\.ps1|"
+    r"(?:build|verify-signature|hosted_validation)\.ps1|(?:installer|online)\.iss|"
+    r"upgrade-080\.txt|windows-runtime\.txt|release-requirements\.txt)"
     r"|\.github/(?:workflows/windows\.yml|ISSUE_TEMPLATE/(?:bug|feature)\.md|PULL_REQUEST_TEMPLATE\.md))"
 )
 
@@ -22,7 +26,11 @@ def validate(name, data):
     if not ALLOWED.fullmatch(name) or len(data) > 2_000_000:
         raise ValueError(f"Review unexpected source file: {name}")
     if name.endswith(".onnx"):
+        if hashlib.sha256(data).hexdigest() != MODEL:
+            raise ValueError("Unreviewed classifier")
         return
+    if b"\x00" in data:
+        raise ValueError(f"Binary content in {name}")
     text = data.decode("utf-8-sig")
     for path in (ROOT, Path.home()):
         if len(path.parts) > 1 and any(s.casefold() in text.casefold()

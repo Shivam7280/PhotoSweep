@@ -91,6 +91,12 @@ def test_online_payload(monkeypatch):
     assert f'#define AppVersion "{online.VERSION}"' in setup
     assert "external" not in setup and "PrivilegesRequired=lowest" in setup
     assert "DOWNLOAD" not in setup and "[UninstallDelete]" not in setup
+    assert "VersionInfoProductName=PhotoSweep\n" in setup
+    assert "FindFirst(AddBackslash(Folder) + 'unins000.msg'" in setup
+    harness = (ROOT / "tools/test-online.ps1").read_text()
+    assert "if ($signed) { $expected += 'unins000.msg' }" in harness
+    assert "-Refusal 'message_conflict'" in harness
+    assert "VersionInfoProductVersion={#AppVersion}.0" in setup
     assert "UninstallLogMode=append" in setup and "UsePreviousAppDir=yes" in setup
     assert "C4B9D929-B060-4DA0-A329-CC950EF0274A" in setup
     assert "provision.py" not in setup
@@ -210,3 +216,180 @@ def test_release_text_and_source_boundary(monkeypatch):
         with pytest.raises(ValueError):
             package.validate(path, b"binary")
     package.validate("licenses/Inno-Setup.txt", (ROOT / "licenses/Inno-Setup.txt").read_bytes())
+
+
+def test_signing_requires_explicit_options(monkeypatch, tmp_path):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    from online import signing_options
+    import source_release
+
+    tool = tmp_path / "SDK tools" / "signtool.exe"
+    tool.parent.mkdir()
+    tool.write_bytes(b"synthetic test double, never executed")
+    signer = "A" * 40
+    endpoint = "https://tsa.example.org/rfc3161"
+    assert signing_options(None, None, None) == []
+    for invalid in [(None, signer, endpoint), (tool, None, endpoint),
+                    (tool, signer, None), (tool, "invalid", endpoint),
+                    (tool, signer, "http://example.org"),
+                    (tool, signer, endpoint + " $f"),
+                    (tool, signer, endpoint + "?secret=fixture")]:
+        with pytest.raises(ValueError):
+            signing_options(*invalid)
+    define, command = signing_options(tool, signer, endpoint)
+    assert define == "--define=PhotoSweepSign"
+    assert f"$q{tool}$q" in command
+    assert "/fd SHA256" in command and f"/tr {endpoint} /td SHA256 $f" in command
+    assert "/sha1 " + signer in command and "/a " not in command
+    setup = (ROOT / "tools/online.iss").read_text()
+    assert "#ifdef PhotoSweepSign" in setup
+    assert "SignTool=PhotoSweepStore" in setup and "SignedUninstaller=yes" in setup
+    source_release.validate("tools/verify-signature.ps1", (ROOT / "tools/verify-signature.ps1").read_bytes())
+
+
+def test_upgrade_rejects_linked_uninstall_files(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    from preflight import check_upgrade
+
+    for name in ("unins000.exe", "unins000.dat"):
+        root = tmp_path / name
+        root.mkdir()
+        (root / "runtime").mkdir()
+        original = tmp_path / (name + ".original")
+        original.write_bytes(b"synthetic content")
+        for other in ("unins000.exe", "unins000.dat"):
+            if name == other:
+                (root / other).hardlink_to(original)
+            else:
+                (root / other).write_bytes(b"test")
+        with pytest.raises(ValueError, match="file type"):
+            check_upgrade(root, "")
+        assert original.read_bytes() == b"synthetic content"
+
+
+def test_store_profile_fails_closed(tmp_path, monkeypatch):
+    import json
+    import pytest
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    import online
+
+    tool = tmp_path / "signtool.exe"
+    tool.write_bytes(b"synthetic")
+    profile = tmp_path / "profile.json"
+    data = {"store": "CurrentUser/My", "certificate": None, "timestamp": None, "sign_tool": str(tool)}
+    profile.write_text(json.dumps(data))
+    inputs = online.store_settings(profile)
+    assert inputs == (tool, None, None)
+    with pytest.raises(ValueError):
+        online.signing_options(*inputs)
+
+    ready = {**data, "certificate": "B" * 40, "timestamp": "https://tsa.example.org/rfc3161"}
+    profile.write_text(json.dumps(ready))
+    _, command = online.signing_options(*online.store_settings(profile))
+    assert "/s My /sha1 " in command and "/sm " not in command
+    for invalid in [{"password": "fixture"}, {"store": "LocalMachine/My"},
+                    {"certificate": "wrong"}, {"timestamp": "https://host:65536/path"},
+                    {"timestamp": "https://bad..name/path"}, {"timestamp": False}]:
+        profile.write_text(json.dumps({**ready, **invalid}))
+        with pytest.raises(ValueError):
+            online.store_settings(profile)
+
+
+def test_approval_check_precedes_compilation(tmp_path, monkeypatch):
+    import subprocess
+    import pytest
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    import online
+
+    tool = tmp_path / "signtool.exe"
+    tool.write_bytes(b"synthetic")
+    monkeypatch.setattr(online, "check_engine", lambda _: None)
+    calls = []
+
+    def fail_check(command, check):
+        calls.append(command)
+        raise subprocess.CalledProcessError(1, command)
+
+    monkeypatch.setattr(online.subprocess, "run", fail_check)
+    with pytest.raises(subprocess.CalledProcessError):
+        online.build(tmp_path / "ISCC.exe", sign_tool=tool, certificate="1" * 40,
+                     timestamp="https://tsa.example.org")
+    assert len(calls) == 1 and "-CheckStore" in calls[0] and "-ExpectedThumbprint" in calls[0]
+
+
+def test_failed_signature_preserves_candidate(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    import online
+
+    signer = tmp_path / "signtool.exe"
+    signer.write_bytes(b"synthetic")
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools/online.iss").write_text(f'#define AppVersion "{online.VERSION}"')
+    old = tmp_path / "dist/private" / f"PhotoSweep-{online.VERSION}-Windows-x64-Python.exe"
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"tested")
+    old.with_suffix(".exe.sha256").write_bytes(b"prior checksum")
+    monkeypatch.setattr(online, "ROOT", tmp_path)
+    monkeypatch.setattr(online, "check_engine", lambda _: None)
+    monkeypatch.setattr(online, "inventory", lambda: {"licenses/Inno-Setup.txt": online.ENGINE["license.txt"]})
+    monkeypatch.setattr(online, "check_store", lambda *args: None)
+
+    def compile_fixture(command, check):
+        stage, = [Path(arg.split("=", 1)[1]) for arg in command if str(arg).startswith("--output-dir=")]
+        (stage / old.name).write_bytes(b"rejected")
+
+    def reject(path, *args):
+        assert path != old and path.read_bytes() == b"rejected"
+        raise ValueError("Untrusted signature")
+
+    monkeypatch.setattr(online.subprocess, "run", compile_fixture)
+    monkeypatch.setattr(online, "verify_signature", reject)
+    with pytest.raises(ValueError, match="Untrusted"):
+        online.build(tmp_path / "ISCC.exe", sign_tool=signer, certificate="2" * 40,
+                     timestamp="https://tsa.example.org")
+    assert old.read_bytes() == b"tested"
+    assert old.with_suffix(".exe.sha256").read_bytes() == b"prior checksum"
+    assert not list(old.parent.glob("compile-*"))
+
+
+def test_release_version_consistency():
+    version = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
+    for filename, marker in (
+        ("src/photosweep/window.py", f'setWindowTitle("PhotoSweep {version}")'),
+        ("tools/test-online.ps1", f"$version = '{version}'"),
+        ("tools/build.ps1", f"PhotoSweep-{version}-Windows-x64-Setup.exe"),
+        ("tools/fetch_validation.py", f"PhotoSweep-{version}-Windows-x64-Python.exe"),
+        ("tools/scan_installer.py", f"PhotoSweep-{version}-Windows-x64-Python.exe"),
+        ("README.md", f"PhotoSweep-{version}-source.zip"),
+        ("CHANGELOG.md", f"## {version} "),
+    ):
+        assert marker in (ROOT / filename).read_text("utf-8-sig"), filename
+
+
+def test_public_release_excludes_private_inputs(monkeypatch):
+    import pytest
+
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    from source_release import validate
+
+    for path, data in (
+        ("tools/credentials.py", b"private"),
+        (".github/workflows/installer.yml", b"workflow_dispatch:"),
+        ("tools/launcher.py", b"MZ\x00binary"),
+        ("src/photosweep/layout.onnx", b"unexpected model"),
+        ("build/online/checks/validation.zip", b"private"),
+    ):
+        with pytest.raises(ValueError):
+            validate(path, data)
+    workflow = (ROOT / ".github/workflows/windows.yml").read_text("utf-8")
+    assert "contents: read" in workflow and "python tools/source_release.py" in workflow
+    for marker in ("contents: write", "upload-artifact", "fetch_validation", "hosted_validation", "GH_TOKEN"):
+        assert marker not in workflow

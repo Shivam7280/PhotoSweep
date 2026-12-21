@@ -16,21 +16,30 @@ def check_path(path):
             raise ValueError("Linked installation path")
 
 
+def check_regular(path):
+    check_path(path)
+    info = path.lstat()
+    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+        raise ValueError(f"Unexpected file type for {path.name}")
+    return info
+
+
 def check_upgrade(root, manifest):
     check_path(root)
     for line in manifest.splitlines():
         digest, name = line.split("  ", 1)
         path = root / name
-        check_path(path)
-        info = path.lstat()
-        if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_size > 2_000_000:
-            raise ValueError(f"Unexpected file type for {name}")
-        if sha256(path.read_bytes()).hexdigest() != digest:
+        info = check_regular(path)
+        if info.st_size > 2_000_000 or sha256(path.read_bytes()).hexdigest() != digest:
             raise ValueError(f"Changed installation file {name}")
-    for name in ("unins000.exe", "unins000.dat", "runtime"):
-        check_path(root / name)
-    if not all((root / name).is_file() for name in ("unins000.exe", "unins000.dat")):
-        raise ValueError("Missing previous uninstall log")
+    # Setup appends to the old uninstall log. A hard link could alter a file
+    # outside the installation even if the application payload is pristine.
+    for name in ("unins000.exe", "unins000.dat"):
+        check_regular(root / name)
+    runtime = root / "runtime"
+    check_path(runtime)
+    if not runtime.is_dir():
+        raise ValueError("Missing previous runtime")
     notice = root / "notices/Inno-Setup.txt"
     check_path(notice)
     if notice.exists():

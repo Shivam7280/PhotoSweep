@@ -36,7 +36,8 @@ local/
 !/tools/build.ps1
 !/.github/
 !/.github/**/
-!/.github/**/*.yml
+!/.github/workflows/windows.yml
+!/tools/installer-validation.yml
 !/.github/**/*.md
 !/tools/release-requirements.txt
 *.spec
@@ -52,3 +53,7 @@ local/
 !/tools/windows-runtime.txt
 !/tools/test-online.ps1
 !/tools/wheel_audit.py
+!/tools/verify-signature.ps1
+!/tools/scan_installer.py
+!/tools/hosted_validation.ps1
+!/tools/fetch_validation.py

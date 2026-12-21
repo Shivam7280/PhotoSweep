@@ -1,6 +1,6 @@
-# Windows distribution review for 0.8.1
+# Windows distribution review for 0.8.2
 
-**Private Python candidate.** The 0.8.1 installer distributes PhotoSweep source, the synthetic classifier, a trainer, project documentation, license texts and two setup checks (a Python script and baseline hashes). PhotoSweep code and model use GPL-3.0-only. Keep the license, source and notices together. The baseline hashes identify earlier files without distributing them.
+**Earlier private Python candidate.** The 0.8.1 installer distributes PhotoSweep source, the synthetic classifier, a trainer, project documentation, license texts and two setup checks (a Python script and baseline hashes). PhotoSweep code and model use GPL-3.0-only. Keep the license, source and notices together. The baseline hashes identify earlier files without distributing them.
 
 The unmodified [Inno Setup](https://jrsoftware.org/) engine is copyright 1997–2026 Jordan Russell, portions copyright 2000–2026 Martijn Laan. Preserve its original copyright and website references in binary distributions. The matching [license](https://jrsoftware.org/files/is/license.txt) is installed in notices/Inno-Setup.txt. No commercial Qt license or patent rights are claimed.
 
@@ -10,7 +10,7 @@ This change removes automatic acquisition from the proposed installer. It does n
 
 ## Source distribution
 
-The v0.8.1 source archive includes PhotoSweep source, tests, the trained model and its training script, packaging recipes, dependency names and checksums, and license documents. No dependency wheels, compiler or installer binaries are in that archive. The Inno Setup license is included verbatim for the packaging review. The GNU license texts are references. Keep this scope distinct from the historical builds below.
+The v0.8.2 source archive includes PhotoSweep source, tests, the trained model and its training script, packaging recipes, dependency names and checksums, and license documents. No dependency wheels, compiler or installer binaries are in that archive. The Inno Setup license is included verbatim for the packaging review. The GNU license texts are references. Keep this scope distinct from the historical builds below.
 
 ## Historical 0.8.0 review
 

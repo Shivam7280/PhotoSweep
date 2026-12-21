@@ -2,25 +2,19 @@
 
 **Review Google Photos Takeout exports on Windows without uploading your library.** PhotoSweep finds duplicates, highlights screenshots and documents, recovers likely capture dates and prepares verified media folders for re-upload.
 
-**0.8.1 · Source release candidate · Python 3.12 · [GPL-3.0-only](LICENSE)**
+**0.8.2 · Source release · Python 3.12 · [GPL-3.0-only](LICENSE)**
 
 ## Windows source release
 
-Choose the versioned source ZIP and matching checksum on [GitHub Releases](https://github.com/Shivam7280/PhotoSweep/releases). Use Python 3.12 x64. The public release remains source-only. The private 0.8.1 setup installs PhotoSweep source. It requires a separately prepared Python environment or an intact private 0.8.0 Python installation. Setup makes no package downloads. See [component scope](THIRD_PARTY.md). Clean Windows validation remains pending.
+Choose the versioned source ZIP and matching checksum on [GitHub Releases](https://github.com/Shivam7280/PhotoSweep/releases). Use Python 3.12 x64. Version 0.8.2 is available as source only. The Windows installer remains private pending clean consumer Windows tests and production signing. See the [Code signing policy](CODE_SIGNING_POLICY.md) and [component review](THIRD_PARTY.md).
 
 Compare the downloaded archive's SHA-256 with its trusted companion digest before extracting it.
 
 ```powershell
-Get-FileHash .\PhotoSweep-0.8.1-source.zip -Algorithm SHA256
+Get-FileHash .\PhotoSweep-0.8.2-source.zip -Algorithm SHA256
 ```
 
 Follow [Run from source](#run-from-source) in the extracted project directory. For a regular installation without development packages, use `python -m pip install -c tools/release-requirements.txt .` inside the activated environment. Dependency installation requires access to a package index or a local wheel directory.
-
-## Private Python installer
-
-For a fresh installation, use a dedicated trusted Python 3.12 x64 environment with the runtime dependencies listed in pyproject.toml already installed. Select its Scripts\python.exe in setup. Keep that environment available for as long as you use PhotoSweep. Setup tests the imports without changing the environment. It does not install the optional command-line tools.
-
-Close the app before upgrading. Run setup with the original Windows account. An intact 0.8.0 Python installation upgrades in its registered folder using the existing runtime. Existing media and history stay in place. If setup reports changed files, preserve those files and investigate before retrying. The frozen edition uses a different installer. Setup does not migrate that edition.
 
 ## Quick start
 

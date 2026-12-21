@@ -1,13 +1,20 @@
-#define AppVersion "0.8.1"
+#define AppVersion "0.8.2"
 [Setup]
 AppId={{C4B9D929-B060-4DA0-A329-CC950EF0274A}
 AppName=PhotoSweep (Python)
 AppVersion={#AppVersion}
 VersionInfoVersion={#AppVersion}.0
+VersionInfoProductName=PhotoSweep
+VersionInfoProductVersion={#AppVersion}.0
+VersionInfoProductTextVersion={#AppVersion}
 AppPublisher=PhotoSweep contributors
 DefaultDirName={localappdata}\Programs\PhotoSweep-Python
 DefaultGroupName=PhotoSweep (Python)
 PrivilegesRequired=lowest
+#ifdef PhotoSweepSign
+SignTool=PhotoSweepStore
+SignedUninstaller=yes
+#endif
 ArchitecturesAllowed=x64
 ArchitecturesInstallIn64BitMode=x64
 MinVersion=10.0
@@ -38,6 +45,7 @@ const
 var
   Python, Previous: String;
   Picker: TInputFileWizardPage;
+  ChecksExtracted: Boolean;
 
 function Options(Param: String): String;
 begin
@@ -86,11 +94,22 @@ function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code: Integer;
   Folder: String;
+#ifdef PhotoSweepSign
+  MessageFile: TFindRec;
+#endif
 begin
   Folder := ExpandConstant('{app}');
   Result := 'Use the existing registered location for upgrades or a new folder for fresh installs.';
   if Previous <> '' then begin
     if CompareText(Folder, Previous) <> 0 then exit;
+#ifdef PhotoSweepSign
+    { The unsigned baseline did not own a separate message file. }
+    if FindFirst(AddBackslash(Folder) + 'unins000.msg', MessageFile) then begin
+      FindClose(MessageFile);
+      Result := 'The uninstaller message file already exists. Setup stopped to protect it.';
+      exit;
+    end;
+#endif
   end else begin
     if DirExists(Folder) or FileExists(Folder) then exit;
     Python := Picker.Values[0];
@@ -99,8 +118,11 @@ begin
   if (CompareText(ExtractFileName(Python), 'python.exe') <> 0) or
      (CompareText(ExpandFileName(Python), Python) <> 0) or
      not FileExists(Python) or not FileExists(PythonWindow('')) then exit;
-  ExtractTemporaryFile('preflight.py');
-  ExtractTemporaryFile('upgrade-080.txt');
+  if not ChecksExtracted then begin
+    ExtractTemporaryFile('preflight.py');
+    ExtractTemporaryFile('upgrade-080.txt');
+    ChecksExtracted := True;
+  end;
   Result := 'Check Python 3.12 x64 and the required packages. Setup has not changed the app.';
   if not Exec(Python, Options('') + ' "' + ExpandConstant('{tmp}\preflight.py') +
       '" "' + Folder + '"', ExpandConstant('{tmp}'), SW_HIDE, ewWaitUntilTerminated, Code) then exit;

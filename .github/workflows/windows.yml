@@ -4,13 +4,13 @@ permissions:
   contents: read
 jobs:
   test:
-    runs-on: windows-latest
+    runs-on: windows-2025
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
           cache: pip
@@ -26,4 +26,11 @@ jobs:
       - name: Check wheel
         run: python -m pip wheel --no-deps --wheel-dir dist .
       - name: Validate source-only release
-        run: python tools/source_release.py
+        shell: pwsh
+        run: |
+          python tools/source_release.py
+          if ($LASTEXITCODE) { exit 1 }
+          if ($env:GITHUB_REF_TYPE -eq 'tag') {
+            $version = python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])"
+            if ($env:GITHUB_REF_NAME -cne "v$version") { throw 'Release tag and package version differ' }
+          }

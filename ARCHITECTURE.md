@@ -65,3 +65,11 @@ The Windows build uses a PyInstaller directory bundle inside a per-user Inno Set
 ## Planned boundaries
 
 Keep Takeout parsing, content hashing, timestamp inference and export planning independent of Qt. Store evidence and confidence separately from proposed corrections. Treat external tool output as untrusted data. Any future provider integration requires explicit opt-in and independent remote verification.
+
+## Windows build and validation
+
+The private Python installer keeps its application payload separate from the user-managed Python environment. Upgrade validation checks the registered destination and baseline files before the installer writes to it. Setup rejects linked uninstall files because appending to a shared log can affect another directory. [Signing](SIGNING.md) is explicitly opt-in and runs within the Inno compilation step. Validation checks the declared signature state on setup and uninstall executables. A successful [test run](WINDOWS_TESTING.md) records the installer digest, mode, app version, OS build, UTC time, signing state and outcome in ignored local storage. It does not assert a clean OS or authorize publication.
+
+Installer automation is separate from the desktop application and normal source CI. A local screening tool checks both private EXEs and their unpacked payloads. A manual workflow in an isolated private repository retrieves only the pinned pair and minimal inventory. On Windows Server a temporary standard user runs both modes with synthetic data. Sanitized records include expected refusals and actual process exit codes. Test logs and binaries stay outside Git. This workflow neither signs files nor proves a clean consumer Windows installation.
+
+The public Windows workflow has read-only repository permissions and builds source from the checked-out commit. The private installer workflow is distributed as an inactive template under tools. It requires separate repository settings for identity and approved digests. Neither private deployment settings nor generated installer inputs belong in a source release.

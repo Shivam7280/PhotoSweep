@@ -1,11 +1,13 @@
 """Build the private application-only Windows setup."""
 
+import argparse
 import hashlib
 import json
 from pathlib import Path
 import re
 import subprocess
-import sys
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 
 from source_release import ROOT, VERSION, validate
 
@@ -13,7 +15,6 @@ MODULES = """__init__ __main__ analysis content detection export export_view fea
 image_review library metadata review scanner takeout theme timeline timeline_view window""".split()
 RUNTIME = """av flatbuffers imagehash numpy onnxruntime opencv-python-headless packaging
 pillow protobuf pyside6-essentials pywavelets scipy shiboken6""".split()
-MODEL = "fcaa666d2b3ac84acd0d72ce84814d0a1fcc7b4de43ca255e522953a57fa9fac"
 
 
 def check_lock(text):
@@ -51,8 +52,6 @@ def inventory():
         data = path.read_bytes()
         validate(name, data)
         digest = hashlib.sha256(data).hexdigest()
-        if name.endswith(".onnx") and digest != MODEL:
-            raise ValueError("Unreviewed classifier")
         entries[name] = digest
     return entries
 
@@ -82,8 +81,72 @@ def check_engine(compiler):
             raise ValueError(f"Review changed Inno Setup component {name}")
 
 
-def build(compiler):
+PROFILE = ROOT / "build/signing-review/current-user.json"
+
+
+def store_settings(profile):
+    """Load only public settings. No automatic certificate selection."""
+    data = json.loads(profile.read_text("utf-8-sig"))
+    if (not isinstance(data, dict) or set(data) != {"store", "sign_tool", "certificate", "timestamp"}
+            or data["store"] != "CurrentUser/My"):
+        raise ValueError("Expected a CurrentUser/My profile with only the documented fields")
+    if not isinstance(data["sign_tool"], str) or not data["sign_tool"]:
+        raise ValueError("Missing SignTool path")
+    tool = (ROOT / data["sign_tool"]).resolve(strict=True)
+    cert, url = data["certificate"], data["timestamp"]
+    if cert is not None and (not isinstance(cert, str) or not re.fullmatch("[a-fA-F0-9]{40}", cert)):
+        raise ValueError("Invalid thumbprint in local profile")
+    if url is not None:
+        validate_timestamp(url)
+    return tool, cert, url
+
+
+def validate_timestamp(url):
+    if not isinstance(url, str) or not re.fullmatch(
+            r"https://[a-zA-Z0-9.-]+(?::[0-9]+)?(?:/[a-zA-Z0-9_./-]*)?", url):
+        raise ValueError("Provide a trusted HTTPS RFC 3161 endpoint without query parameters")
+    parsed = urlsplit(url)
+    if parsed.port == 0 or any(not part or part.startswith("-") or part.endswith("-")
+                               for part in parsed.hostname.split(".")):
+        raise ValueError("Invalid timestamp host or port")
+
+
+def check_store(tool, thumbprint):
+    command = ["pwsh.exe", "-NoProfile", "-NonInteractive", "-File",
+               str(ROOT / "tools/verify-signature.ps1"), "-CheckStore", "-SignTool", str(tool)]
+    if thumbprint:
+        command.extend(["-ExpectedThumbprint", thumbprint])
+    subprocess.run(command, check=True)
+
+
+def signing_options(tool, thumbprint, timestamp):
+    """Only explicit local-store signing. No command fragments or key files."""
+    if not any(value is not None for value in (tool, thumbprint, timestamp)):
+        return []
+    if not tool or not re.fullmatch(r"[0-9a-fA-F]{40}", thumbprint or ""):
+        raise ValueError("Signing requires SignTool and an approved certificate thumbprint")
+    validate_timestamp(timestamp)
+    tool = Path(tool).resolve(strict=True)
+    if tool.name.lower() != "signtool.exe" or any(c in str(tool) for c in '"$\r\n'):
+        raise ValueError("Invalid SignTool path")
+    return ["--define=PhotoSweepSign",
+            f"--signtool=PhotoSweepStore=$q{tool}$q sign /s My /sha1 {thumbprint} "
+            f"/fd SHA256 /tr {timestamp} /td SHA256 $f"]
+
+
+def verify_signature(path, tool, thumbprint):
+    subprocess.run(["pwsh.exe", "-NoProfile", "-NonInteractive", "-File",
+                    str(ROOT / "tools/verify-signature.ps1"), "-Path", str(path),
+                    "-SignTool", str(tool), "-ExpectedThumbprint", thumbprint], check=True)
+
+
+def build(compiler, *, sign_tool=None, certificate=None, timestamp=None):
     check_engine(compiler)
+    if sign_tool is not None:
+        sign_tool = Path(sign_tool).resolve(strict=True)
+    options = signing_options(sign_tool, certificate, timestamp)
+    if options:
+        check_store(sign_tool, certificate)
     entries = inventory()
     if entries["licenses/Inno-Setup.txt"] != ENGINE["license.txt"]:
         raise ValueError("Inno Setup notice changed")
@@ -102,16 +165,53 @@ def build(compiler):
     if f'#define AppVersion "{VERSION}"' not in definition:
         raise ValueError("Installer version differs from project version")
     setup = ROOT / f"dist/private/PhotoSweep-{VERSION}-Windows-x64-Python.exe"
-    subprocess.run([compiler, "/Q", str(ROOT / "tools/online.iss")], check=True)
-    if not setup.is_file() or inventory() != entries:
-        raise ValueError("Missing installer or inputs changed during compilation")
-    digest = hashlib.sha256(setup.read_bytes()).hexdigest()
+    # Keep an already tested installer intact if compilation or trust checks fail.
+    setup.parent.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="compile-", dir=setup.parent) as stage:
+        subprocess.run([compiler, "--quiet", "--no-ide-signtools", f"--output-dir={stage}",
+                        *options, str(ROOT / "tools/online.iss")], check=True)
+        candidate = Path(stage) / setup.name
+        if not candidate.is_file() or inventory() != entries:
+            raise ValueError("Missing installer or inputs changed during compilation")
+        if options:
+            verify_signature(candidate, sign_tool, certificate)
+        digest = hashlib.sha256(candidate.read_bytes()).hexdigest()
+        candidate.replace(setup)
     setup.with_suffix(".exe.sha256").write_text(f"{digest}  {setup.name}\n", encoding="ascii")
-    report = {"engine": ENGINE, "status": "private, validation pending", "installer_sha256": digest,
+    report = {"signing": "store" if options else "unsigned", "engine": ENGINE,
+              "status": "private, validation pending", "installer_sha256": digest,
               "payload": entries, "compiler_sha256": hashlib.sha256(Path(compiler).read_bytes()).hexdigest()}
     (work / "inventory.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(setup.name, digest)
 
 
 if __name__ == "__main__":
-    build(str(Path(sys.argv[1]).resolve(strict=True)))
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("compiler", type=Path, nargs="?")
+    actions = parser.add_mutually_exclusive_group()
+    actions.add_argument("--check-signing", action="store_true", help="Read-only store profile check")
+    actions.add_argument("--sign-with-store", action="store_true", help="Sign using the private build profile")
+    parser.add_argument("--sign-tool", type=Path, help="Microsoft SDK SignTool. Omit for private unsigned builds.")
+    parser.add_argument("--certificate", help="CurrentUser/My certificate thumbprint")
+    parser.add_argument("--timestamp", help="HTTPS RFC 3161 endpoint")
+    args = parser.parse_args()
+    try:
+        tool, cert, url = args.sign_tool, args.certificate, args.timestamp
+        if args.sign_with_store or args.check_signing:
+            if any(v is not None for v in (tool, cert, url)):
+                parser.error("Do not mix the store profile and individual signing arguments")
+            tool, cert, url = store_settings(PROFILE)
+        if args.check_signing:
+            if not url:
+                print("The approved timestamp endpoint is pending.", flush=True)
+            check_store(tool, cert)
+            signing_options(tool, cert, url)
+            print("Local signer preflight passed. No executable was signed.")
+        else:
+            if args.compiler is None:
+                parser.error("Provide the Inno compiler path")
+            build(args.compiler.resolve(strict=True), sign_tool=tool, certificate=cert, timestamp=url)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
+    except subprocess.CalledProcessError:
+        parser.exit(1, "Signing check or compiler failed. No candidate was promoted.\n")

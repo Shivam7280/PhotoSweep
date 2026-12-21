@@ -12,4 +12,4 @@ Include a minimal synthetic reproduction, version, operating system and observed
 
 Use trusted media, separate output folders and up-to-date optional tools. PhotoSweep reads metadata and invokes local decoders. It has no account login, analytics or direct uploads. OS folder history and third-party sync tools operate independently. Export manifests contain filenames and dates. Store them privately. A checksum detects changes relative to a trusted manifest and does not authenticate a download.
 
-The first public release contains source only. Do not treat a Windows installer as an approved public release. No release signing identity is configured. Verify a release's origin before running it. Do not disable Windows security controls to run an unsigned candidate.
+Public releases contain source only. Do not treat a Windows installer as an approved public release. No release signing identity is configured. Verify a release's origin before running it. Do not disable Windows security controls to run an unsigned candidate.

@@ -19,4 +19,12 @@
 
 12. **Source release preparation.** Verify v0.8.1 source, runtime isolation, shortcut launch and upgrade behavior. Keep the binary private until clean Windows testing and final review.
 
+13. **Source publication.** v0.8.1 is public on GitHub with passing Windows checks, source ZIP and checksum.
+
+14. **Windows validation and signing.** Private application-only setup, local upgrade and reinstall trials, publisher verification and a clean Windows test kit. Clean Windows 10/11 testing and signing with an approved identity are pending.
+
+15. **Private Windows automation.** The private Windows Server workflow passed the actual fresh and upgrade installers under a standard account. Keep production signing, SignPath eligibility, clean Windows 10/11 trials and approval of the final release separate.
+
+16. **0.8.2 source release.** Review the source archive against Git, validate branch and tag checks, then verify the published source ZIP and checksum. Windows binaries remain private.
+
 Follow the [release checklist](RELEASE.md) for a source-only release. Keep installers private until the binary gate is complete.

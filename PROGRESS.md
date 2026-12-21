@@ -1,5 +1,40 @@
 # Progress
 
+## Phase 16 - 0.8.2 source release
+
+Prepared the 0.8.2 source package, release notes and checksum instructions. The desktop title, project metadata and packaging recipes agree on the version. The source generator checks the classifier digest and restricts packaging scripts to reviewed filenames. The read-only public Windows job checks the tag against the package version. The installer trial is an inactive template with separate private configuration. No Windows binary or installer test data belongs in the public release.
+
+Local validation passed all 77 tests with warnings treated as errors, pip check, an offline wheel build, the offscreen desktop launch with temporary history and a synthetic two-account export. The earlier 0.8.1 Windows Server results below apply only to that private build. Clean Windows validation and production signing remain pending.
+
+## Phase 15 - Installer testing and signing preparation
+
+The private 0.8.1 application-only installer now has PhotoSweep product and version metadata. Both local trials on Windows 11 Home build 26300 used the [same unsigned setup](RELEASE.md#phase-15-signing-and-private-testing). Fresh installation, the Start menu command with synthetic tests, same-folder reinstall, upgrade from the original 0.8.0 Python installation and removal passed. Edited installation files, notice conflicts, redirection and occupied destinations were protected. Successes returned 0, same-version rejection returned 1 and invalid prerequisites or destinations returned 7. The external runtime still passed dependency and native import checks after removal.
+
+Before transferring the private input, the local scanner matched 32 baseline members and 33 candidate members against their inventories and screened both setup files and decompressed contents. The password switch matches were Inno help placeholders. The repeat scan found no outstanding indicators. The three-entry input used an unpublished draft in a separate private repository with no Actions artifact upload or cache. Actions log retention was one day. No user collection, local logs, runtime directory or signing credentials were uploaded.
+
+The first Windows Server job could not read the draft with a read-only token. A permission limited to the private, owner-dispatched job fixed the download. The second verified both installer digests but hit the 22-minute GitHub limit without reporting the scheduled task's progress. Its internal deadline started later and could not diagnose a stuck startup before cancellation. The specific stalled operation was not observable. Preserved duration, status and verified hash evidence locally in ignored build/online/checks/hosted-attempts.json. Replaced scheduled task polling with a profile-loaded standard-user process, progress events and shorter startup and execution limits. The revised workflow caps the entire job at 15 minutes.
+
+All 75 tests passed with warnings treated as errors. The offline wheel and pip checks passed. The isolated kit repeated the fresh trial and recorded timestamps, elapsed time and expected and actual codes for 11 processes. The revised private job passed in 2 minutes 37 seconds on GitHub-hosted Windows Server 2025 build 26100 with Python 3.12.10 and offscreen Qt. The new process verified a standard token without the Administrators SID. All 22 expected exit codes matched. Both trials passed, including the Start menu command, synthetic self-test, native imports, integrity, preservation and uninstallation. These are automated results only. The temporary draft and its bundle were removed. No GitHub Actions artifacts or caches remained.
+
+The ignored local hosted.json and hosted-processes.json under build/online/checks preserve both outcomes and 100 sanitized events. See the [release evidence](RELEASE.md#phase-15-automation-results) for scope.
+
+The [store preflight and SignPath assessment](SIGNING.md) and [draft policy](CODE_SIGNING_POLICY.md) are available for review. The configured current-user profile has no selected certificate or timestamp endpoint. The signed-layout message-file check compiled in an unsigned rehearsal. Production signing, testing the exact signed bytes on clean consumer Windows 10/11 systems, publishing matching packaging sources under a new revision and explicit release approval remain pending. The public v0.8.1 tag and assets are unchanged.
+
+## Phase 14 - Private installer validation and signing review
+
+Added upgrade checks for hard-linked uninstaller files and a missing runtime, and guarded repeated prerequisite checks in the wizard. The private test harness verifies the declared signature state and records sanitized results bound to the setup digest. Added the [signing review](SIGNING.md) and [clean Windows procedure](WINDOWS_TESTING.md). The application-only setup build has an optional Windows certificate-store signing path. Default builds remain unsigned. This change affects the installer and test tooling after v0.8.1 was published. It does not change the existing public release.
+
+All 68 tests passed with warnings treated as errors. The Python environment passed pip check and the offline wheel built. A separate synthetic self-test passed with the three optional command-line tools unavailable. The private 0.8.0 Python installation survived three rejected upgrade cases. The valid upgrade reused its original path and runtime, passed the shortcut command and application tests, and uninstalled while preserving synthetic data.
+
+The private seven-file kit passed a fresh trial with a runtime-only Python environment, exact inventory check, Start menu command and same-path reinstall. Windows can finish removing the application directory after the original uninstaller exits. The harness now waits up to 60 seconds for cleanup without deleting any leftovers. The rerun passed. An occupied folder was protected, synthetic markers survived, and the external interpreter and packages still worked. Both automated records matched the same unsigned installer digest and the final registration and shortcut were absent.
+
+SignTool accepted the timestamped Inno compiler and rejected the unsigned application installer. The helper rejected a mismatched publisher. This PC has no usable code signing identity in the checked Windows stores. No signing key was created or used. The signed build path still needs a real approved identity and end-to-end validation. Clean-OS testing was explicitly deferred. Keep the installer private.
+
+## Phase 13 - Public source release
+
+Published [v0.8.1](https://github.com/Shivam7280/PhotoSweep/releases/tag/v0.8.1) from f10d474. Main and tag workflows passed. The two uploaded assets were the source ZIP and its checksum. The public downloads matched the reviewed files.
+
+
 ## 0.8.1 - Phase 12 source candidate
 
 Prepared version-specific release notes and reviewed the source archive boundary. The application-only private installer now checks the build engine components and preserves the Inno license verbatim. The pinned installer inputs include no third-party runtime binaries. Historical online and frozen builds remain private. Their native redistribution issues are outside the source candidate and remain unresolved for those builds.

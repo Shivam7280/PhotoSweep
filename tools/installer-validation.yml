@@ -1,0 +1,51 @@
+name: Private installer trial
+on:
+  workflow_dispatch:
+    inputs:
+      asset_id:
+        description: Private draft asset ID for the reviewed kit
+        required: true
+        type: string
+      free_only:
+        description: Free compute and storage verified with a hard zero spending limit
+        required: true
+        type: boolean
+        default: false
+permissions: {}
+concurrency:
+  group: private-installer
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: >-
+      github.repository == vars.VALIDATION_REPOSITORY &&
+      github.event.repository.private == true && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && inputs.free_only && github.run_attempt == 1
+    # GitHub requires push access to read unpublished draft assets.
+    # Only this owner-dispatched job in the isolated private repository gets it.
+    permissions:
+      contents: write
+    runs-on: windows-2025
+    timeout-minutes: 15
+    env:
+      VALIDATION_REPOSITORY: ${{ vars.VALIDATION_REPOSITORY }}
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Verify private inputs
+        env:
+          KIT_SHA256: ${{ vars.KIT_SHA256 }}
+          CANDIDATE_SHA256: ${{ vars.CANDIDATE_SHA256 }}
+          GH_TOKEN: ${{ github.token }}
+          ASSET_ID: ${{ inputs.asset_id }}
+        run: python -I -B tools/fetch_validation.py
+      - name: Exercise setup under a standard Windows account
+        run: .\tools\hosted_validation.ps1 -Python (Get-Command python.exe).Source
