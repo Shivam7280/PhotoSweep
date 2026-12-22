@@ -90,6 +90,10 @@ def test_online_payload(monkeypatch):
     assert {line.split("  ")[1] for line in baseline} == installed
     assert len(baseline) == len(installed)
     assert entries["tools/upgrade-081.txt"] == "ab20e666c8d930a0ff95f6c4147488ae97751640be4d684a22a6a96cdbc36e96"
+    current = (ROOT / "tools/upgrade-082.txt").read_text("ascii").splitlines()
+    assert {line.split("  ")[1] for line in current} == installed
+    assert len(current) == len(installed)
+    assert entries["tools/upgrade-082.txt"] == "1fbd5832e20fc936d7dfe35e4ee6bc4acd685275380dc7877824fa5e1f9761c7"
     assert "licenses/LGPL-3.0.txt" in entries
     setup = (ROOT / "tools/online.iss").read_text(encoding="utf-8-sig")
     assert f'#define AppVersion "{online.VERSION}"' in setup
@@ -373,6 +377,8 @@ def test_release_version_consistency():
         ("tools/fetch_validation.py", f"PhotoSweep-{version}-Windows-x64-Python.exe"),
         ("tools/scan_installer.py", f"PhotoSweep-{version}-Windows-x64-Python.exe"),
         ("README.md", f"PhotoSweep-{version}-source.zip"),
+        ("README.md", f"/releases/tag/v{version}"),
+        ("RELEASE_NOTES.md", f"/blob/v{version}/README.md#optional-tools"),
         ("RELEASE_NOTES.md", f"# PhotoSweep v{version}"),
         ("RELEASE_NOTES.md", f"PhotoSweep-{version}-source.zip.sha256"),
         ("RELEASE.md", f"# PhotoSweep {version}"),
@@ -403,6 +409,8 @@ def test_public_release_excludes_private_inputs(monkeypatch):
             validate(path, data)
     workflow = (ROOT / ".github/workflows/windows.yml").read_text("utf-8")
     assert "contents: read" in workflow and "python tools/source_release.py" in workflow
+    assert "'eng' -notin $langs" in workflow and "Tesseract checksum mismatch" in workflow
+    assert "$count -lt 103" in workflow and "SelectNodes('//skipped')" in workflow
     for marker in ("contents: write", "upload-artifact", "fetch_validation", "hosted_validation", "GH_TOKEN"):
         assert marker not in workflow
 

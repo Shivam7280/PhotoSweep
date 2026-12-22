@@ -42,7 +42,11 @@ jobs:
           python -m pytest -q -rs -W error --junitxml="$report"
           if ($LASTEXITCODE) { exit 1 }
           [xml]$results = Get-Content -LiteralPath $report -Raw
-          if ($results.SelectNodes('//skipped').Count) { throw 'Windows CI must run the complete test suite' }
+          $count = $results.SelectNodes('//testcase').Count
+          if ($count -lt 103 -or $results.SelectNodes('//skipped').Count) {
+            throw 'Windows CI must run the complete test suite without skips'
+          }
+          Write-Output "Verified $count tests with zero skips"
       - name: Check wheel
         run: python -m pip wheel --no-deps --wheel-dir dist .
       - name: Validate source-only release

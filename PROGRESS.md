@@ -1,5 +1,21 @@
 # Progress
 
+## Phase 21 - 0.8.4 source-only pre-release
+
+Prepared the Phase 20 changes for source distribution. Updated the package, desktop title, setup recipes, release notes and download instructions. The export confirmation now puts the number of eligible copies on a separate line. The two-account desktop test checks this text before approving the synthetic export.
+
+The Windows workflow installs English Tesseract and requires all 103 tests to run. The [release procedure](RELEASE.md) covers branch and tag validation and comparison of published downloads with the reviewed source archive. Only the named source ZIP and checksum belong on the [pre-release](https://github.com/Shivam7280/PhotoSweep/releases/tag/v0.8.4). Windows installers, generated collections and test logs stay private.
+
+## Phase 20 - Private 0.8.3 migration trial
+
+The Python edition now upgrades registered 0.8.2 installations with either a standalone Python environment or the runtime inherited from 0.8.0. Setup checks the old files against a pinned manifest. The two upgrade trials preserved a populated SQLite database, settings and preferences files, and two generated Takeout libraries through upgrade, launch, export and removal. The settings files simulate user data. PhotoSweep persists scan summaries and keeps selections and account choices in memory.
+
+Two independent Takeout ZIPs supplied four photos, one video and five matched sidecars. One exact pair crossed the two accounts. After excluding one copy, export verified four files across two destinations, including two distinct photos with the same name. The optional **Set copy times** control restored four modification times from known instants. The tests verified year/month paths, SHA-256 and timestamps and detected a subsequent timestamp change. Source ZIPs and embedded metadata stayed unchanged.
+
+All 103 local tests passed with warnings treated as errors. Dependency checks and the eight-page desktop launch passed. The [dedicated English OCR workflow](https://github.com/Shivam7280/PhotoSweep/actions/runs/50872636268) ran the 91 existing tests with zero skips. Only the workflow went to the public branch during Phase 20.
+
+Three local trials recorded 42 expected process exits. One private Windows Server job under a standard account completed four trials with 54 expected exits in 154 seconds. See the [validation record](RELEASE.md#phase-20-private-083-candidate). The unsigned candidate differs from the source-only pre-release. Production signing, clean Windows 10 and 11 validation and approval to publish a matching build remain pending.
+
 ## Phase 19 - 0.8.3 source-only pre-release
 
 Aligned the project version, desktop title, packaging recipes, test harnesses, release notes and Windows source instructions. The source packager now checks an explicit documentation list, additional credential and home-directory patterns, linked output paths and the exact bytes of every archive entry. Setup verifies both upgrade manifests against their reviewed hashes before trusting their paths.

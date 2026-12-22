@@ -114,8 +114,8 @@ def test_cancel_and_corruption_before_publish(source, accounts, monkeypatch):
     assert staging(batches[0]).exists()
     original = engine.copy_file
 
-    def damage(reader, item, target, check):
-        checksum = original(reader, item, target, check)
+    def damage(reader, item, target, check, **options):
+        checksum = original(reader, item, target, check, **options)
         target.write_bytes(b"z" * item.size)
         return checksum
 

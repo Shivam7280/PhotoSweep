@@ -66,6 +66,8 @@ local/
 !/tools/preflight.py
 !/tools/upgrade-080.txt
 !/tools/upgrade-081.txt
+!/tools/upgrade-082.txt
+!/tools/trial_data.py
 !/tools/windows-runtime.txt
 !/tools/test-online.ps1
 !/tools/wheel_audit.py

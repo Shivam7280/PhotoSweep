@@ -33,4 +33,8 @@
 
 19. **0.8.3 source-only pre-release.** Audit the private upgrade tooling, tighten source packaging and verify the published source and checksum. Production signing and clean Windows 10 and 11 tests remain pending.
 
+20. **Private 0.8.3 Windows trial.** Support registered 0.8.2 upgrades, test generated migrations across two accounts and verify optional timestamp restoration on new copies. A dedicated branch verified English OCR in CI. Signing, clean client Windows trials and release review remain pending.
+
+21. **0.8.4 source-only pre-release.** Integrate the two-account migration tests and optional copy times. Require the full Windows suite on the release commit and tag, then verify the published ZIP and checksum.
+
 Follow the [release checklist](RELEASE.md) for a source-only release. Keep installers private until the binary gate is complete.

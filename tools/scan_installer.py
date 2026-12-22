@@ -10,8 +10,8 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "dist/private/PhotoSweep-0.8.0-Windows-x64-Online.exe"
-PREVIOUS = "dist/private/PhotoSweep-0.8.1-Windows-x64-Python.exe"
-CANDIDATE = "dist/private/PhotoSweep-0.8.3-Windows-x64-Python.exe"
+PREVIOUS = "dist/private/PhotoSweep-0.8.2-Windows-x64-Python.exe"
+CANDIDATE = "dist/private/PhotoSweep-0.8.4-Windows-x64-Python.exe"
 INVENTORY = "build/online/inventory.json"
 PINS = {
     BASELINE: "3c02f1ec855aa5a29b7495d6115aafd1d2bcf6b516c5abae5d57a2d6b072990f",
@@ -79,13 +79,13 @@ def main():
     if not re.fullmatch("[a-f0-9]{64}", PINS[CANDIDATE]):
         raise ValueError("Set CANDIDATE_SHA256 to the independently reviewed installer digest")
     if not re.fullmatch("[a-f0-9]{64}", PINS[PREVIOUS]):
-        raise ValueError("Set PREVIOUS_SHA256 to the independently reviewed 0.8.1 installer digest")
+        raise ValueError("Set PREVIOUS_SHA256 to the independently reviewed 0.8.2 installer digest")
     folder = ROOT / "build/online/checks"
     folder.mkdir(parents=True, exist_ok=True)
     report, files = {}, {}
     for name, index in (
         (BASELINE, "build/online/baseline080.json"),
-        (PREVIOUS, "build/online/baseline081.json"),
+        (PREVIOUS, "build/online/baseline082.json"),
         (CANDIDATE, INVENTORY),
     ):
         manifest = json.loads((ROOT / index).read_bytes())

@@ -21,9 +21,9 @@ ALLOWED = re.compile(
     r"(?:LICENSE|\.gitignore|\.gitattributes|pyproject\.toml|licenses/(?:L?GPL-[0-9.]+|Inno-Setup)\.txt"
     r"|src/photosweep/(?:[a-z_]+\.py|layout\.onnx)|tests/test_[a-z_]+\.py"
     r"|tools/(?:installer-validation\.yml|(?:audit_bundle|benchmark|fetch_validation|freeze|launcher|online|"
-    r"preflight|scan_installer|source_release|train_classifier|wheel_audit)\.py|test-(?:installer|online)\.ps1|"
+    r"preflight|scan_installer|source_release|train_classifier|trial_data|wheel_audit)\.py|test-(?:installer|online)\.ps1|"
     r"(?:build|verify-signature|hosted_validation)\.ps1|(?:installer|online)\.iss|"
-    r"upgrade-08[01]\.txt|windows-runtime\.txt|release-requirements\.txt)"
+    r"upgrade-08[012]\.txt|windows-runtime\.txt|release-requirements\.txt)"
     r"|\.github/(?:workflows/windows\.yml|ISSUE_TEMPLATE/(?:bug|feature)\.md|PULL_REQUEST_TEMPLATE\.md))"
 )
 
@@ -62,7 +62,7 @@ def source_paths():
     names = sorted(blobs)
     required = DOCUMENTS | {
         "LICENSE", "pyproject.toml", "src/photosweep/layout.onnx", "tools/train_classifier.py",
-        "tools/upgrade-080.txt", "tools/upgrade-081.txt", "tools/release-requirements.txt",
+        "tools/upgrade-080.txt", "tools/upgrade-081.txt", "tools/upgrade-082.txt", "tools/release-requirements.txt",
     }
     if not required.issubset(names):
         raise ValueError(f"Missing files: {sorted(required.difference(names))}")

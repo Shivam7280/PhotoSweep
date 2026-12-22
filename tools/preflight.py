@@ -6,11 +6,12 @@ import stat
 import sys
 
 
-# Both manifests are embedded setup inputs. Refuse an empty, truncated or
+# All manifests are embedded setup inputs. Refuse an empty, truncated or
 # substituted file before any of its paths are used to check an installation.
 BASELINES = {
     "0.8.0": ("upgrade-080.txt", "76a357d7a6ae6e861b14495fc048050a30155b9e05f7dfe0505367dc47bb041a"),
     "0.8.1": ("upgrade-081.txt", "ab20e666c8d930a0ff95f6c4147488ae97751640be4d684a22a6a96cdbc36e96"),
+    "0.8.2": ("upgrade-082.txt", "1fbd5832e20fc936d7dfe35e4ee6bc4acd685275380dc7877824fa5e1f9761c7"),
 }
 
 
@@ -55,7 +56,7 @@ def check_payload(root, manifest):
 
 
 def check_upgrade(root, manifest, *, version="0.8.0", installed_runtime=True):
-    if version not in {"0.8.0", "0.8.1"} or (version == "0.8.0" and not installed_runtime):
+    if version not in BASELINES or (version == "0.8.0" and not installed_runtime):
         raise ValueError("Unknown upgrade layout")
     check_path(root)
     check_payload(root, manifest)
@@ -74,8 +75,8 @@ def check_upgrade(root, manifest, *, version="0.8.0", installed_runtime=True):
             raise ValueError("Existing notice conflict")
         return
 
-    # A 0.8.1 installed over 0.8.0 still owns its original runtime and these
-    # files. An independent 0.8.1 uses site-packages from the selected Python.
+    # A later release installed over 0.8.0 still owns its original runtime and these
+    # files. A standalone install uses site-packages from the selected Python.
     markers = {"provision.py", "windows-runtime.txt"}
     if installed_runtime:
         legacy = load_manifest("0.8.0")

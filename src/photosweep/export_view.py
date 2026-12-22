@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QModelIndex, QThread, Qt, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QFileDialog, QHBoxLayout, QHeaderView, QMessageBox, QPushButton,
+    QAbstractItemView, QCheckBox, QFileDialog, QHBoxLayout, QHeaderView, QMessageBox, QPushButton,
     QTableView, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -142,6 +142,12 @@ class ExportView(QWidget):
         self.action(actions, "Include all", self.include_all)
         self.skip = self.action(actions, "Skip exact copies", self.skip_copies)
         actions.addStretch()
+        self.restore_times = QCheckBox("Set copy times")
+        self.restore_times.setToolTip(
+            "Use the recovered capture time as the new copy's modification time. "
+            "Only dated or reviewed times with a known UTC offset qualify.")
+        self.restore_times.toggled.connect(self.invalidate)
+        actions.addWidget(self.restore_times)
         self.preview = self.action(actions, "Preview split", self.allocate)
         body.addLayout(actions)
         self.table = QTableView()
@@ -171,6 +177,7 @@ class ExportView(QWidget):
     def reset(self, items, sources):
         self.items = items
         self.sources = sources
+        self.restore_times.setChecked(False)
         self.snapshot_key = None
         self.model.excluded.clear()
         self.model.beginResetModel()
@@ -179,12 +186,15 @@ class ExportView(QWidget):
         self.invalidate()
 
     def sync(self):
+        self.restore_times.setEnabled(bool(self.timeline.entries))
         self.skip.setEnabled(bool(self.review.result.exact))
-        state = (self.timeline.revision, self.timeline.layout_choice.currentIndex(), self.timeline.model.utc)
+        state = (self.timeline.revision, self.timeline.layout_choice.currentIndex(),
+                 self.timeline.model.utc, self.restore_times.isChecked())
         if self.snapshot_key == state:
             return False
         self.snapshot_key = state
-        files = collection(self.items, self.timeline.entries, self.timeline.model.utc)
+        files = collection(self.items, self.timeline.entries, self.timeline.model.utc,
+                           restore_times=self.restore_times.isChecked())
         if files != self.model.files:
             self.model.beginResetModel()
             self.model.files = files
@@ -279,6 +289,9 @@ class ExportView(QWidget):
         conflicts = sum(f.status == "Conflict" for f in files)
         self.message.setText(f"{len(files):,} selected · {size_text(sum(f.item.size for f in files))} · "
                              f"{len(self.model.excluded):,} excluded · Date conflicts {conflicts:,}")
+        if self.restore_times.isChecked() and self.timeline.entries:
+            eligible = sum(f.modified_ns is not None for f in files)
+            self.message.setText(self.message.text() + f" · Set copy times {eligible:,}/{len(files):,}")
         self.run.setEnabled(True)
 
     def confirm(self):
@@ -290,8 +303,13 @@ class ExportView(QWidget):
         dialog.setWindowTitle("Confirm local export")
         dialog.setTextFormat(Qt.PlainText)
         dialog.setText("Copy and verify these collections?\n\n" + "\n\n".join(lines))
-        dialog.setInformativeText("Each folder includes Media and a checksum manifest. A connected "
-                                  "sync client may upload files placed in its folders.")
+        details = "Each folder includes Media and a checksum manifest. A connected sync client may upload files placed in its folders."
+        if self.restore_times.isChecked() and self.timeline.entries:
+            files = [f for batch in self.batches for f in batch.files]
+            eligible = sum(f.modified_ns is not None for f in files)
+            details += (f"\n\nSet the modification time of {eligible:,} of {len(files):,} copies to their capture time. "
+                        "Other copies keep their export time. Embedded metadata stays unchanged.")
+        dialog.setInformativeText(details)
         dialog.setStandardButtons(QMessageBox.Yes | QMessageBox.Cancel)
         dialog.setDefaultButton(QMessageBox.Cancel)
         if dialog.exec() == QMessageBox.Yes:

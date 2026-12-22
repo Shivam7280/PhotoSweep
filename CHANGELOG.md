@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.4 · Source-only pre-release
+
+- Extend the private Windows setup recipe to verify and upgrade standalone and inherited 0.8.2 installations. The public release contains source only.
+- Add an optional export setting to restore and verify modification times on new copies without changing embedded metadata.
+- Show the number of eligible copies in a separate paragraph of the export confirmation.
+- Exercise cross-account Takeout migration, duplicate review, SQLite history preservation and two verified exports using generated fixtures.
+- Install and verify English Tesseract in Windows CI and fail the job on skipped tests.
+
 ## 0.8.3 · Source-only pre-release
 
 - Verify ZIP names and contents against the committed source, reject linked outputs and restrict packaged documentation to reviewed names.

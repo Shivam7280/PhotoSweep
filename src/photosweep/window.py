@@ -90,7 +90,7 @@ class Window(QMainWindow):
         self.worker = None
         self.history = None
         self.has_scan = False
-        self.setWindowTitle("PhotoSweep 0.8.3")
+        self.setWindowTitle("PhotoSweep 0.8.4")
         self.resize(1080, 720)
         self.setMinimumSize(900, 625)
         self.setStyleSheet(STYLE)

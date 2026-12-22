@@ -9,6 +9,7 @@ import stat
 import unicodedata
 from collections import Counter
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
@@ -30,6 +31,7 @@ class File:
     relative: str
     date: str
     status: str
+    modified_ns: int | None = None
 
 
 @dataclass(frozen=True)
@@ -43,11 +45,22 @@ class Batch:
         return sum(f.item.size for f in self.files)
 
 
-def collection(items, entries, utc=False):
+def capture_ns(row):
+    """Only restore an unambiguous instant. Never guess the user's time zone."""
+    choice = row.selected
+    if (not choice or choice.day_only or choice.date.tzinfo is None
+            or row.status not in {"Dated", "Reviewed"}):
+        return None
+    elapsed = choice.date - datetime(1970, 1, 1, tzinfo=UTC)
+    return ((elapsed.days * 86400 + elapsed.seconds) * 1_000_000 + elapsed.microseconds) * 1000
+
+
+def collection(items, entries, utc=False, *, restore_times=False):
     """Snapshot the Timeline choices. Without recovery, use a flat collection."""
     if entries:
         return [File(row.item, row.destination,
-                     row.selected.display(utc) if row.selected else "", row.status)
+                     row.selected.display(utc) if row.selected else "", row.status,
+                     capture_ns(row) if restore_times else None)
                 for row in sorted(entries, key=lambda r: (r.destination, r.item.path))]
     files = []
     used = set()
@@ -174,7 +187,30 @@ def destination(root, relative):
     return parent / path.name
 
 
-def copy_file(reader, item, target, check):
+def set_copy_time(output, ns):
+    """Use the already-open, exclusively created copy. Never reopen a path to write."""
+    fd = output.fileno()
+    if os.name == "nt":
+        import ctypes
+        import msvcrt
+        from ctypes import wintypes
+
+        # Windows FILETIME uses 100 ns intervals since 1601-01-01 UTC.
+        ticks = ns // 100 + 116444736000000000
+        if not 0 < ticks < 2**63:
+            raise ValueError("Capture time outside the Windows file time range.")
+        stamp = wintypes.FILETIME(ticks & 0xffffffff, ticks >> 32)
+        set_time = ctypes.WinDLL("kernel32", use_last_error=True).SetFileTime
+        pointer = ctypes.POINTER(wintypes.FILETIME)
+        set_time.argtypes = (wintypes.HANDLE, pointer, pointer, pointer)
+        set_time.restype = wintypes.BOOL
+        if not set_time(msvcrt.get_osfhandle(fd), None, None, ctypes.byref(stamp)):
+            raise ctypes.WinError(ctypes.get_last_error())
+    else:
+        os.utime(fd, ns=(os.fstat(fd).st_atime_ns, ns))
+
+
+def copy_file(reader, item, target, check, *, modified_ns=None):
     expected = hashlib.sha256()
     count = 0
     with reader.open(item) as stream, target.open("xb") as output:
@@ -192,6 +228,8 @@ def copy_file(reader, item, target, check):
             raise ValueError("Short source read.")
         output.flush()
         os.fsync(output.fileno())
+        if modified_ns is not None:
+            set_copy_time(output, modified_ns)
     return expected.hexdigest()
 
 
@@ -242,6 +280,10 @@ def verify(root, check, progress, expected=None):
                 raise ValueError("Unexpected manifest entry.")
             seen.add(key(relative))
             progress(f"Verifying {number:,} of {count:,} · {root.name}")
+            if "modified_ns" in record:
+                ns = record["modified_ns"]
+                if type(ns) is not int or regular(path).st_mtime_ns != ns:
+                    raise ValueError(f"Modification time mismatch · {relative}")
             item = Media(str(path), KINDS[path.suffix.lower()], record["bytes"])
             if digest(reader, item, check).hex() != record["sha256"]:
                 raise ValueError(f"Checksum mismatch · {relative}")
@@ -270,9 +312,11 @@ def export(batches, sources, check, progress):
                     check()
                     progress(f"Copying {number:,} of {count:,} · {batch.account.label}")
                     target = destination(stage, f.relative)
-                    checksum = copy_file(reader, f.item, target, check)
+                    checksum = copy_file(reader, f.item, target, check, modified_ns=f.modified_ns)
                     record = {"path": f.relative, "bytes": f.item.size, "sha256": checksum,
                               "date": f.date, "status": f.status}
+                    if f.modified_ns is not None:
+                        record["modified_ns"] = f.modified_ns
                     expected[f.relative] = record
                     stream.write(json.dumps(record) + "\n")
                 stream.flush()

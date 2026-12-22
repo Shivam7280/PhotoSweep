@@ -1,4 +1,4 @@
-#define AppVersion "0.8.3"
+#define AppVersion "0.8.4"
 [Setup]
 AppId={{C4B9D929-B060-4DA0-A329-CC950EF0274A}
 AppName=PhotoSweep (Python)
@@ -35,6 +35,7 @@ RestartApplications=no
 Source: "preflight.py"; Flags: dontcopy
 Source: "upgrade-080.txt"; Flags: dontcopy
 Source: "upgrade-081.txt"; Flags: dontcopy
+Source: "upgrade-082.txt"; Flags: dontcopy
 #include "..\build\online\payload.iss"
 
 [Icons]
@@ -68,16 +69,16 @@ begin
   PreviousVersion := 'fresh';
   if RegKeyExists(HKCU, UninstallKey) then begin
     Result := RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', PreviousVersion) and
-      ((PreviousVersion = '0.8.0') or (PreviousVersion = '0.8.1')) and
+      ((PreviousVersion = '0.8.0') or (PreviousVersion = '0.8.1') or (PreviousVersion = '0.8.2')) and
       RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', Previous) and
       (Previous <> '') and DirExists(Previous);
     if not Result then begin
-      SuppressibleMsgBox('Only registered PhotoSweep Python 0.8.0 and 0.8.1 installations can be upgraded.',
+      SuppressibleMsgBox('Only registered PhotoSweep Python 0.8.0, 0.8.1 and 0.8.2 installations can be upgraded.',
         mbError, MB_OK, IDOK);
       exit;
     end;
     Previous := RemoveBackslashUnlessRoot(Previous);
-    { 0.8.1 can inherit a runtime from 0.8.0. Preflight verifies the legacy files
+    { 0.8.1 and 0.8.2 can inherit a runtime from 0.8.0. Preflight verifies the legacy files
       before using the directory. Never run an interpreter from a shortcut. }
     UseInstalledRuntime := (PreviousVersion = '0.8.0') or DirExists(Previous + '\runtime');
     if not UseInstalledRuntime then exit;
@@ -93,8 +94,8 @@ begin
     Picker := CreateInputFilePage(wpLicense, 'Select a prepared Python environment',
       'PhotoSweep requires 64-bit Python 3.12 and its runtime packages.',
       'Select python.exe in a trusted environment with PhotoSweep dependencies installed. Setup does not download or install packages.');
-    if PreviousVersion = '0.8.1' then
-      Picker.SubCaptionLabel.Caption := 'Select the trusted Python environment you used for 0.8.1. Close PhotoSweep before upgrading.';
+    if PreviousVersion <> 'fresh' then
+      Picker.SubCaptionLabel.Caption := 'Select the trusted Python environment you used for ' + PreviousVersion + '. Close PhotoSweep before upgrading.';
     Picker.Add('Python executable:', 'Python|python.exe', '.exe');
     Picker.Values[0] := ExpandConstant('{param:PYTHON|}');
   end;
@@ -132,6 +133,7 @@ begin
     ExtractTemporaryFile('preflight.py');
     ExtractTemporaryFile('upgrade-080.txt');
     ExtractTemporaryFile('upgrade-081.txt');
+    ExtractTemporaryFile('upgrade-082.txt');
     ChecksExtracted := True;
   end;
   Result := 'Check Python 3.12 x64 and the required packages. Setup has not changed the app.';
