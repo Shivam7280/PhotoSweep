@@ -9,6 +9,7 @@ import sys
 # All manifests are embedded setup inputs. Refuse an empty, truncated or
 # substituted file before any of its paths are used to check an installation.
 BASELINES = {
+    "0.8.3": ("upgrade-083.txt", "a19bfd548f783a2cac19823855f4be169d363a419ff6beab187b32977833ab86"),
     "0.8.0": ("upgrade-080.txt", "76a357d7a6ae6e861b14495fc048050a30155b9e05f7dfe0505367dc47bb041a"),
     "0.8.1": ("upgrade-081.txt", "ab20e666c8d930a0ff95f6c4147488ae97751640be4d684a22a6a96cdbc36e96"),
     "0.8.2": ("upgrade-082.txt", "1fbd5832e20fc936d7dfe35e4ee6bc4acd685275380dc7877824fa5e1f9761c7"),
@@ -60,6 +61,11 @@ def check_upgrade(root, manifest, *, version="0.8.0", installed_runtime=True):
         raise ValueError("Unknown upgrade layout")
     check_path(root)
     check_payload(root, manifest)
+    # Older setups did not own this file. Never replace unrelated user data.
+    guide = root / "MIGRATION.md"
+    check_path(guide)
+    if guide.exists():
+        raise ValueError("Existing migration guide conflict")
     # Setup appends to the old uninstall log. A hard link could alter a file
     # outside the installation even if the application payload is pristine.
     for name in ("unins000.exe", "unins000.dat"):

@@ -37,4 +37,8 @@
 
 21. **0.8.4 source-only pre-release.** Integrate the two-account migration tests and optional copy times. Require the full Windows suite on the release commit and tag, then verify the published ZIP and checksum.
 
+22. **Private migration readiness.** Inspect the desktop workflow and rehearse two generated accounts. Verify copy integrity, capture times, quota allocation and the 0.8.3 upgrade. Keep the real-library pilot, production signing and clean Windows trials separate.
+
+23. **0.8.5 source-only pre-release.** Ship the two-account rehearsal, date-aware duplicate review and multi-folder verification. Validate all 115 tests on the release commit and tag. Keep Windows binaries private.
+
 Follow the [release checklist](RELEASE.md) for a source-only release. Keep installers private until the binary gate is complete.

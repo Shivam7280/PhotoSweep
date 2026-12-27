@@ -45,7 +45,9 @@ def caption(text):
 
 def location(item):
     offset = f" · ZIP offset {item.zip_offset}" if item.zip_offset is not None else ""
-    return f"{size_text(item.size)}  ·  {item.path}{offset}"
+    meta = getattr(item, "metadata", None)
+    taken = f"\nTakeout capture · {meta.taken} UTC" if meta and meta.taken else ""
+    return f"{size_text(item.size)}  ·  {item.path}{offset}{taken}"
 
 
 class Review(QWidget):

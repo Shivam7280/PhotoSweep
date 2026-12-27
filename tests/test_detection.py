@@ -4,7 +4,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 import numpy as np
 import pytest
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -13,26 +13,7 @@ from photosweep.features import TextStats, executable, recognize
 from photosweep.scanner import Cancelled, scan
 from photosweep.takeout import import_takeouts
 from test_app import snapshot, wait_scan
-
-
-def fixture_image(screen):
-    image = Image.new("RGB", (620, 1140) if screen else (800, 1040), "white")
-    draw = ImageDraw.Draw(image)
-    font = ImageFont.load_default(size=32)
-    if screen:
-        draw.rectangle((0, 0, 620, 110), fill="#18395a")
-        draw.text((30, 38), "10:30     Messages", fill="white", font=font)
-        for i, line in enumerate(["Inbox", "Search", "Send", "Contacts", "Notifications", "Privacy"]):
-            y = 150 + i * 110
-            draw.rectangle((30, y, 75, y+45), fill="#b64b62")
-            draw.text((120, y), line, fill="#101010", font=font)
-    else:
-        for i, line in enumerate(["INVOICE 2035", "Order date 25 March", "Quantity   Price",
-                                  "Shipping and handling", "PrivateReference 518",
-                                  "Subtotal 45.00", "Tax 5.00", "Total amount due 50.00",
-                                  "Thank you for your payment"]):
-            draw.text((80, 70 + i * 70), line, fill="#181818", font=font)
-    return image
+from tools.pilot import sample_page as fixture_image
 
 
 @pytest.fixture

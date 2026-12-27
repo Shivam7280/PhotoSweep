@@ -1,5 +1,19 @@
 # Progress
 
+## Phase 23 - 0.8.5 source-only pre-release
+
+The source release includes the [generated migration rehearsal](MIGRATION.md), safer exact-copy selection, clearer account allocations and a one-click recheck of all destinations used by the last export. Source users can generate the two sample ZIPs locally. The download contains no sample media, personal libraries or Windows installer.
+
+The Windows workflow checks English OCR and requires at least 115 tests with zero skips. The [release procedure](RELEASE.md) checks source contents against the reviewed commit, requires successful branch and tag builds and compares published assets with their local checksums. The earlier installer trials apply only to the private 0.8.4 development build. Trusted signing and clean Windows 10 and 11 testing remain pending.
+
+## Phase 22 - Private migration rehearsal
+
+The [migration guide](MIGRATION.md) starts with two generated Takeout accounts and ends with a checklist for working copies of real libraries. No personal export was used. The private pilot has a separate practice history. The desktop now shows Takeout source names, offers next-step navigation and displays destination utilization and date status. Changing the source list clears the multipart choice. Exact-copy selection prefers known Takeout evidence and leaves inconsistent groups for manual review. Changes to Timeline invalidate automatic exclusions. The export screen retains the final allocation and can recheck all used manifests in one action. Scanning rejects linked ancestors.
+
+Inspected all eight pages at 1080 × 720 and 900 × 625 using the Windows Qt platform. The packaged application matched ten sidecars, identified two exact groups across the accounts and retained two visually similar JPEGs. English OCR and the bundled model flagged a screenshot and a document. Four samples received quality flags. All ten files had dates. Both destinations passed verification with eight files across six year/month buckets. Independent checks confirmed SHA-256, modification times, full-resolution JPEG dimensions, original EXIF timestamps and unchanged input archives. A separate decode compared the pixels of all seven exported photos and all three frames of the generated silent video with the archive inputs. PhotoSweep leaves embedded tags untouched. A date recovered only from JSON can be lost on re-upload. Keep the original archives, private manifests and backups.
+
+The [measurements](PERFORMANCE.md) cover three successful timed runs and a separate 100,000-entry workload. An earlier image review assertion failed under concurrent testing. Additional diagnostics and subsequent runs did not reproduce it. The [private Windows record](RELEASE.md#phase-22-private-084-candidate) covers local setup and upgrade testing. Single-file confirmations and results now use the singular and explain when the copy time is ineligible. All 115 tests passed with warnings treated as errors and zero skips. Both the development and dedicated pilot environments passed dependency checks. The 0.8.4 installer contains local changes after the public source tag. No new release or hosted installer run was made. Clean Windows validation, trusted production signing and a pilot on approved copies remain open.
+
 ## Phase 21 - 0.8.4 source-only pre-release
 
 Prepared the Phase 20 changes for source distribution. Updated the package, desktop title, setup recipes, release notes and download instructions. The export confirmation now puts the number of eligible copies on a separate line. The two-account desktop test checks this text before approving the synthetic export.

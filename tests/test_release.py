@@ -85,6 +85,8 @@ def test_online_payload(monkeypatch):
     previous = {line.split("  ")[1] for line in (ROOT / "tools/upgrade-080.txt").read_text().splitlines()}
     installed = {name.removeprefix("src/").removeprefix("tools/").replace("licenses/", "notices/")
                  for name in entries if name not in online.SETUP_ONLY}
+    assert "MIGRATION.md" in installed
+    installed.remove("MIGRATION.md")
     assert installed - previous == {"notices/Inno-Setup.txt"}
     baseline = (ROOT / "tools/upgrade-081.txt").read_text("ascii").splitlines()
     assert {line.split("  ")[1] for line in baseline} == installed
@@ -94,6 +96,10 @@ def test_online_payload(monkeypatch):
     assert {line.split("  ")[1] for line in current} == installed
     assert len(current) == len(installed)
     assert entries["tools/upgrade-082.txt"] == "1fbd5832e20fc936d7dfe35e4ee6bc4acd685275380dc7877824fa5e1f9761c7"
+    latest = (ROOT / "tools/upgrade-083.txt").read_text("ascii").splitlines()
+    assert {line.split("  ")[1] for line in latest} == installed
+    assert len(latest) == len(installed)
+    assert entries["tools/upgrade-083.txt"] == "a19bfd548f783a2cac19823855f4be169d363a419ff6beab187b32977833ab86"
     assert "licenses/LGPL-3.0.txt" in entries
     setup = (ROOT / "tools/online.iss").read_text(encoding="utf-8-sig")
     assert f'#define AppVersion "{online.VERSION}"' in setup
@@ -410,7 +416,7 @@ def test_public_release_excludes_private_inputs(monkeypatch):
     workflow = (ROOT / ".github/workflows/windows.yml").read_text("utf-8")
     assert "contents: read" in workflow and "python tools/source_release.py" in workflow
     assert "'eng' -notin $langs" in workflow and "Tesseract checksum mismatch" in workflow
-    assert "$count -lt 103" in workflow and "SelectNodes('//skipped')" in workflow
+    assert "$count -lt 115" in workflow and "SelectNodes('//skipped')" in workflow
     for marker in ("contents: write", "upload-artifact", "fetch_validation", "hosted_validation", "GH_TOKEN"):
         assert marker not in workflow
 

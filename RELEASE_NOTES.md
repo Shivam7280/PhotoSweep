@@ -1,32 +1,34 @@
-# PhotoSweep v0.8.4
+# PhotoSweep v0.8.5
 
-**Source-only pre-release for Windows x64 and Python 3.12.** This preview adds an option to restore capture times on exported copies. It includes no Windows installer.
+**Source-only pre-release for Windows x64 and Python 3.12.** Rehearse a migration from two Google Photos accounts with generated Takeout archives, then verify the exported files on your computer. The download includes no installer or media.
 
-## Try a migration
+## What changed
 
-1. Import a small batch of Google Photos Takeout ZIPs. Leave **Parts of one export** unchecked for separate accounts.
-2. Run **Duplicates** and **Timeline**. Check the dates on identical files before deciding which copy to keep.
-3. In **Export**, choose destinations outside your source folders. **Set copy times** is off by default. Enable it to set the modification time of new copies from dated or reviewed capture times with a known UTC offset.
-4. Choose **Preview split** to review the eligible count, then **Export and verify**. PhotoSweep checks the restored times and SHA-256 of the copies. Use a file system that preserves those times, such as NTFS.
+- The library shows which archive each item came from. Next-step buttons guide you through duplicate review, image suggestions, date recovery and export.
+- **Skip exact copies** favors a copy with a known Takeout date. Groups with ambiguous or conflicting dates stay available for review. Changing date choices resets automatic exclusions while preserving manual exclusions.
+- **Preview split** shows each destination’s planned usage. **Verify last export** checks every destination used in the last export against its manifest.
+- Folder scanning rejects paths through links and junctions. Changing the list of Takeout sources clears the multipart selection.
 
-Original files and embedded tags stay unchanged. A cloud service may use a different date for an upload. Check a small sample before migrating an entire collection.
+## Rehearse before using real libraries
 
-## Testing and Windows setup
+After setup, run `.\.venv\Scripts\python.exe tools/pilot.py` from the extracted folder. Add both ZIPs from `local/Sample Takeout` and leave **Parts of one export** unchecked. The [migration guide](https://github.com/Shivam7280/PhotoSweep/blob/v0.8.5/MIGRATION.md) walks through the ten sample files, two exact duplicate groups, one similar pair and eight verified copies.
 
-The migration tests use two generated accounts, a shared photo, two different photos with the same name and a video. The Windows workflow verifies English Tesseract and rejects skipped tests. The private setup recipe now checks standalone and inherited 0.8.2 installations before upgrading.
+Keep backups and review a small batch of copies first. PhotoSweep leaves original media and embedded tags unchanged. **Set copy times** can set modification times on exported files from eligible capture dates. Dates found only in JSON may display differently after upload. PhotoSweep does not connect to cloud accounts.
 
-The earlier private 0.8.3 installer passed automated development PC and Windows Server trials. Those results apply only to that build. Production signing and clean Windows 10 and 11 installation and upgrade testing remain pending.
+## Validation and limitations
+
+The Windows workflow checks English Tesseract and requires the full 115-test suite with no skips. Image classifications are suggestions. Local quota estimates use the capacity you enter. Production signing and clean Windows 10 and 11 installer trials remain pending. All Windows installers remain private.
 
 ## Download and verify
 
-Download **PhotoSweep-0.8.4-source.zip** and **PhotoSweep-0.8.4-source.zip.sha256** below. The checksum covers this named ZIP only. GitHub's automatic archives differ. Open PowerShell in the download directory and choose a new destination outside your media folders.
+Download **PhotoSweep-0.8.5-source.zip** and **PhotoSweep-0.8.5-source.zip.sha256** below. The checksum covers this named ZIP only. GitHub's automatic archives differ. Open PowerShell in the download directory and choose a new destination outside your media folders.
 
 ~~~powershell
-$zip = 'PhotoSweep-0.8.4-source.zip'
+$zip = 'PhotoSweep-0.8.5-source.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 Expand-Archive -LiteralPath $zip -DestinationPath .\PhotoSweep-test
-Set-Location .\PhotoSweep-test\PhotoSweep-0.8.4
+Set-Location .\PhotoSweep-test\PhotoSweep-0.8.5
 ~~~
 
 ## Run from source
@@ -42,6 +44,6 @@ py -3.12 -m venv .venv
 
 To reopen PhotoSweep, run the last command in the same directory. To try this pre-release alongside a previous version, use a new folder and virtual environment. The application uses the same local scan history for both versions.
 
-See the [README](https://github.com/Shivam7280/PhotoSweep/blob/v0.8.4/README.md#optional-tools) for optional Tesseract, FFprobe and ExifTool setup. Review proposed matches and dates before exporting. Keep originals and backups separate from export destinations. PhotoSweep does not sign in to cloud accounts.
+See the [README](https://github.com/Shivam7280/PhotoSweep/blob/v0.8.5/README.md#optional-tools) for optional Tesseract, FFprobe and ExifTool setup. Review proposed matches and dates before exporting. Keep originals and backups separate from export destinations. PhotoSweep does not sign in to cloud accounts.
 
-[GPL-3.0-only](https://github.com/Shivam7280/PhotoSweep/blob/v0.8.4/LICENSE) · [Code signing policy](https://github.com/Shivam7280/PhotoSweep/blob/v0.8.4/CODE_SIGNING_POLICY.md) · [Report a security issue](https://github.com/Shivam7280/PhotoSweep/blob/v0.8.4/SECURITY.md)
+[GPL-3.0-only](https://github.com/Shivam7280/PhotoSweep/blob/v0.8.5/LICENSE) · [Code signing policy](https://github.com/Shivam7280/PhotoSweep/blob/v0.8.5/CODE_SIGNING_POLICY.md) · [Report a security issue](https://github.com/Shivam7280/PhotoSweep/blob/v0.8.5/SECURITY.md)

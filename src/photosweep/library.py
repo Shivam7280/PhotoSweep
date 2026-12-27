@@ -19,6 +19,7 @@ class Library(QAbstractTableModel):
         super().__init__()
         self.items = []
         self.rows = []
+        self.imported = False
 
     def filter(self, query, kind, status="All statuses"):
         query = query.casefold().strip()
@@ -37,7 +38,8 @@ class Library(QAbstractTableModel):
 
     def headerData(self, section, orientation, role):
         if orientation == Qt.Horizontal and role == Qt.DisplayRole:
-            return ("File name", "Type", "Size", "JSON", "Taken (UTC)", "Folder")[section]
+            return ("File name", "Type", "Size", "JSON", "Taken (UTC)",
+                    "Source" if self.imported else "Folder")[section]
 
     def data(self, index, role):
         if not index.isValid():
@@ -53,4 +55,4 @@ class Library(QAbstractTableModel):
                 if item.metadata:
                     taken = item.metadata.taken
             return (path.name, item.kind, size_text(item.size), status, taken,
-                    str(path.parent))[index.column()]
+                    item.source.name if isinstance(item, Imported) else str(path.parent))[index.column()]

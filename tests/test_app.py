@@ -56,6 +56,8 @@ def test_links(media):
             pytest.skip("Filesystem denies both symlinks and junctions")
     result = scan(media, lambda: False, lambda count: None)
     assert result.skipped == 1
+    with pytest.raises(ValueError, match="links and junctions"):
+        scan(link / "nested", lambda: False, lambda count: None)
     assert len(result.items) == 2
     with pytest.raises(ValueError):
         scan(link, lambda: False, lambda count: None)

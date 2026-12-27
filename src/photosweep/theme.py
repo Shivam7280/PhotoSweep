@@ -16,7 +16,7 @@ QPushButton { background: #087565; color: white; border: none;
     border-radius: 8px; padding: 11px 18px; font-weight: 600; }
 QPushButton:hover { background: #095c52; }
 QPushButton:disabled { background: #788e91; }
-QPushButton#nav { text-align: left; background: transparent; color: #d2e4e6; }
+QPushButton#nav { text-align: left; padding: 10px 14px; background: transparent; color: #d2e4e6; }
 QPushButton#nav:hover { background: #234750; }
 QPushButton#nav:checked { background: #205953; color: white; }
 QPushButton#secondary { background: #e2efee; color: #075f56; }
@@ -26,9 +26,7 @@ QPushButton:focus { border: 2px solid #e4a44e; }
 QListView, QPlainTextEdit { color: #172e38; background: white; padding: 7px;
     selection-background-color: #ccefe6; selection-color: #123831;
     border: 1px solid #cedbdd; border-radius: 8px; }
-QCheckBox::indicator { width: 15px; height: 15px; border-radius: 4px;
-    border: 1px solid #69828a; background: white; }
-QCheckBox::indicator:checked { background: #087565; border: 2px solid #074e44; }
+QCheckBox:disabled { color: #687d82; }
 QComboBox, QLineEdit { padding: 9px; border: 1px solid #cedbdd; background: white; border-radius: 7px; }
 QTableView { background: white; alternate-background-color: #f6f9fa;
     border: none; selection-background-color: #ccefe6; selection-color: #123831; }

@@ -1,6 +1,6 @@
 # Windows signing review
 
-PhotoSweep v0.8.4 is a source-only pre-release. The earlier unsigned Phase 20 candidate was built after the v0.8.3 tag. Its validation does not cover a 0.8.4 binary. The Windows certificate store check found no usable signing certificate and no approved timestamp endpoint is configured. Production signing and clean consumer Windows validation remain pending. Keep binaries, checksums and logs private. Hosted installer tests use a temporary unpublished input in an isolated private repository. No workflow signs or publishes the installers.
+PhotoSweep v0.8.5 is a source-only pre-release. The private Phase 22 checks cover the earlier unsigned 0.8.4 installer only. The Windows certificate store check found no usable signing certificate and no approved timestamp endpoint is configured. Production signing and clean consumer Windows validation remain pending. Keep binaries, checksums and logs private. Hosted installer tests use a temporary unpublished input in an isolated private repository. No workflow signs or publishes the installers.
 
 ## Recommendation for a solo maintainer
 

@@ -34,6 +34,8 @@ def linked(info: os.stat_result) -> bool:
 
 def scan(root: Path, cancelled: Callable[[], bool], progress: Callable[[int], None],
          *, on_json: Callable[[Path], None] | None = None) -> "Inventory":
+    if any(linked(p.lstat()) for p in reversed(root.parents)):
+        raise ValueError("Choose a folder outside links and junctions.")
     info = root.lstat()
     if linked(info) or not stat.S_ISDIR(info.st_mode):
         raise ValueError("Select a regular folder, not a link or junction.")
@@ -45,6 +47,9 @@ def scan(root: Path, cancelled: Callable[[], bool], progress: Callable[[int], No
         if cancelled():
             raise Cancelled
         try:
+            if linked(folder.lstat()):
+                skipped += 1
+                continue
             with os.scandir(folder) as entries:
                 for entry in entries:
                     if cancelled():

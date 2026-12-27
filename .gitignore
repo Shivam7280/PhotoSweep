@@ -67,7 +67,10 @@ local/
 !/tools/upgrade-080.txt
 !/tools/upgrade-081.txt
 !/tools/upgrade-082.txt
+!/tools/upgrade-083.txt
 !/tools/trial_data.py
+!/tools/pilot.py
+!/MIGRATION.md
 !/tools/windows-runtime.txt
 !/tools/test-online.ps1
 !/tools/wheel_audit.py

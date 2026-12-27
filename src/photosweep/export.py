@@ -55,6 +55,37 @@ def capture_ns(row):
     return ((elapsed.days * 86400 + elapsed.seconds) * 1_000_000 + elapsed.microseconds) * 1000
 
 
+def redundant_copies(groups, excluded, entries):
+    """Keep the best dated copy and leave inconsistent groups for manual review."""
+    timeline = {entry.item: entry for entry in entries}
+    skip = set()
+    held = 0
+    for group in groups:
+        candidates = [item for item in group if item not in excluded]
+        if len(candidates) < 2:
+            continue
+        dates = {}
+        for item in candidates:
+            if getattr(item, "status", "") == "Ambiguous":
+                break
+            meta = getattr(item, "metadata", None)
+            row = timeline.get(item)
+            if row and (row.status == "Conflict" or row.choice == -1):
+                break
+            dates[item] = meta.taken if meta and meta.taken else None
+        else:
+            chosen = {timeline[m].selected.date
+                      for m in candidates if m in timeline and timeline[m].selected}
+            known = set(dates.values()) - {None}
+            if len(known) <= 1 and len(chosen) <= 1:
+                keeper = max(candidates, key=lambda m: (
+                    bool(dates[m]), bool(m in timeline and timeline[m].selected)))
+                skip.update(m for m in candidates if m != keeper)
+                continue
+        held += 1
+    return skip, held
+
+
 def collection(items, entries, utc=False, *, restore_times=False):
     """Snapshot the Timeline choices. Without recovery, use a flat collection."""
     if entries:

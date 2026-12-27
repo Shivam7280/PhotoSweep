@@ -2,20 +2,20 @@
 
 **Review Google Photos Takeout exports on Windows without uploading your library.** PhotoSweep finds duplicates, highlights screenshots and documents, recovers likely capture dates and prepares verified media folders for re-upload.
 
-**0.8.4 · Source-only pre-release · Python 3.12 · [GPL-3.0-only](LICENSE)**
+**0.8.5 · Source-only pre-release · Python 3.12 · [GPL-3.0-only](LICENSE)**
 
 ## Windows source pre-release
 
-Download **PhotoSweep-0.8.4-source.zip** and **PhotoSweep-0.8.4-source.zip.sha256** from the [v0.8.4 pre-release](https://github.com/Shivam7280/PhotoSweep/releases/tag/v0.8.4). The Windows installer stays private pending production signing and clean Windows 10 and 11 validation. See the [code signing policy](CODE_SIGNING_POLICY.md) and [component review](THIRD_PARTY.md).
+Download **PhotoSweep-0.8.5-source.zip** and **PhotoSweep-0.8.5-source.zip.sha256** from the [v0.8.5 pre-release](https://github.com/Shivam7280/PhotoSweep/releases/tag/v0.8.5). The Windows installer stays private pending production signing and clean Windows 10 and 11 validation. See the [code signing policy](CODE_SIGNING_POLICY.md) and [component review](THIRD_PARTY.md).
 
 In PowerShell, start in the download directory. Use an empty destination outside your photo library. The checksum covers the named ZIP only. GitHub creates separate automatic archives.
 
 ~~~powershell
-$zip = 'PhotoSweep-0.8.4-source.zip'
+$zip = 'PhotoSweep-0.8.5-source.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 Expand-Archive -LiteralPath $zip -DestinationPath .\PhotoSweep-test
-Set-Location .\PhotoSweep-test\PhotoSweep-0.8.4
+Set-Location .\PhotoSweep-test\PhotoSweep-0.8.5
 ~~~
 
 ## Run from source
@@ -30,6 +30,10 @@ py -3.12 -m venv .venv
 ~~~
 
 To reopen PhotoSweep, run the last command in the same directory. To try this pre-release alongside a previous version, use a new folder and virtual environment. The application uses the same local scan history for both versions.
+
+## Migration rehearsal
+
+Read the [two-account migration guide](MIGRATION.md) before working with copies of personal exports. It covers a generated rehearsal, safe sidecar matching, visual review, quotas, copy verification and checking dates at the destination. To generate two sample accounts, run `.\.venv\Scripts\python.exe tools/pilot.py` from the extracted release folder after installing PhotoSweep.
 
 ## Quick start
 
@@ -103,10 +107,10 @@ PhotoSweep prepares local folders for re-upload. You supply each account's avail
 
 1. Scan a folder or import Takeout. Optionally run **Timeline**, resolve conflicts and choose a layout. Without recovery, output is flat. With recovery, the export uses all current Timeline paths, even when the table is filtered. Unresolved conflicts use the provisional date. The original bytes, including embedded tags, stay unchanged. By default, recovered dates affect only the folder layout and manifest. Enable **Set copy times** in step 4 to apply eligible dates to the exported files.
 2. In **Export**, select **Add account** for each destination. Choose an existing local folder outside your source folders. Double-click the label or **Free GB** to edit it. Use a short local alias and the available space in decimal GB (1 GB = 1,000,000,000 bytes). Leave headroom for provider overhead. Multiple accounts can share one staging directory.
-3. Review the full library. Uncheck files to leave them out. Hover over a row for the source and date status. **Skip exact copies** is available after duplicate analysis. It keeps the first currently selected file in each exact group. Visual similarities and image-review flags never exclude files automatically. **Include all** resets exclusions.
+3. Review the full library. Uncheck files to leave them out. Hover over a row for the source and date status. **Skip exact copies** is available after duplicate analysis. It prefers a selected copy with a Takeout capture date. Groups with different dates, unresolved conflicts, ambiguous matches or an explicit undated choice require manual review. Changing the timeline resets automatic exclusions. Review the split again. Visual similarities and image-review flags never exclude files automatically. **Include all** resets exclusions.
 4. Optionally enable **Set copy times** after recovering dates. This sets only the modification time of newly exported files. Dated or manually reviewed instants with a known UTC offset qualify. Unresolved conflicts, estimates, dates without a time zone and undated items keep their export time. Check the eligible count and review exclusions before copying. Embedded metadata and original files stay unchanged. A cloud provider may use different dates on upload.
 5. Choose **Preview split**. Check the account assigned to each file and planned counts and sizes. Large files are placed first, aiming for similar capacity usage across accounts. Whole files stay together. If a split cannot be found, change quotas, add an account or exclude files. Preview changes do not write files.
-6. Choose **Export and verify** and review the destination paths in the confirmation. PhotoSweep checks local disk space, streams selected files and ZIP entries, then rereads each copy and compares its size and SHA-256 checksum. Unused accounts receive no folder. Hover over **Verified** in the account table for completed paths.
+6. Choose **Export and verify** and review the destination paths in the confirmation. PhotoSweep checks local disk space, streams selected files and ZIP entries, then rereads each copy and compares its size and SHA-256 checksum. Unused accounts receive no folder. Hover over **Verified** in the account table for completed paths. Use **Verify last export** to recheck all folders from the last successful export during this session.
 7. Each nonempty account gets a new `PhotoSweep-…` directory. Upload only its **Media** subfolder. Keep the sibling `manifest.jsonl` locally if you want to recheck it. To recheck later, use **Verify folder** and choose the account directory containing the manifest. This works without the original library.
 
 The manifest contains relative paths, sizes, checksums, proposed dates and review status. For restored copies it also stores the modification time in nanoseconds. Verification checks this timestamp as well as the bytes. Use a local file system that preserves the requested precision, such as NTFS. A mismatch during export stops verification and leaves the staging folder for inspection. The manifest omits absolute source paths, OCR text and credentials. Filenames and dates may be private. Verification detects changes relative to the manifest. It does not authenticate the manifest or verify copies held by a cloud provider.

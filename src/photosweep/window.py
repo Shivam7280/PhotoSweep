@@ -90,7 +90,7 @@ class Window(QMainWindow):
         self.worker = None
         self.history = None
         self.has_scan = False
-        self.setWindowTitle("PhotoSweep 0.8.4")
+        self.setWindowTitle("PhotoSweep 0.8.5")
         self.resize(1080, 720)
         self.setMinimumSize(900, 625)
         self.setStyleSheet(STYLE)
@@ -127,6 +127,10 @@ class Window(QMainWindow):
             lambda i: self.title.setText(self.nav.button(i).text()))
         header.addWidget(self.title)
         header.addStretch()
+        self.next_step = button("", self.advance, "secondary")
+        self.next_step.hide()
+        header.addWidget(self.next_step)
+        self.pages.currentChanged.connect(self.update_step)
         self.choose = button("＋  Scan folder", self.select_folder)
         header.addWidget(self.choose)
         body.addLayout(header)
@@ -159,6 +163,22 @@ class Window(QMainWindow):
             self.status.setText("History unavailable. You can still scan folders.")
             self.clear.setEnabled(False)
 
+    def update_step(self):
+        index = self.pages.currentIndex()
+        target = {1: 4, 4: 5, 5: 6, 6: 7}.get(index)
+        if target == 5 and not self.images.run.isEnabled():
+            target = 6
+        available = target is not None and self.has_scan and bool(self.model.items)
+        self.next_step.setVisible(available)
+        self.next_step.setEnabled(not self.worker)
+        if available:
+            self.next_step.setText(f"Next · {self.nav.button(target).text()}  →")
+            self.next_step.setProperty("page", target)
+
+    def advance(self):
+        if not self.worker and self.next_step.isVisible():
+            self.nav.button(self.next_step.property("page")).click()
+
     def page(self, index):
         layout = QVBoxLayout(self.pages.widget(index))
         layout.setContentsMargins(0, 0, 0, 0)
@@ -170,13 +190,19 @@ class Window(QMainWindow):
         hero = panel(page, "hero", True, 20)
         details = QVBoxLayout()
         hero.addLayout(details, 1)
-        self.headline = label("Explore your collection", "heading")
+        self.headline = label("Start a Takeout migration", "heading")
         details.addWidget(self.headline)
-        self.summary = label("Choose a folder to count photos and videos in all its subfolders.")
+        self.summary = label("Import ZIPs from multiple accounts, review duplicates and dates, then export verified copies.")
         self.summary.setWordWrap(True)
         details.addWidget(self.summary)
         self.browse = button("Choose folder", self.hero_action)
-        details.addWidget(self.browse, 0, Qt.AlignLeft)
+        actions = QHBoxLayout()
+        self.takeout_action = button("Import Takeout", self.nav.button(3).click)
+        actions.addWidget(self.takeout_action)
+        self.browse.setObjectName("secondary")
+        actions.addWidget(self.browse)
+        actions.addStretch()
+        details.addLayout(actions)
         hero.addWidget(landscape())
         cards = QHBoxLayout()
         cards.setSpacing(12)
@@ -220,6 +246,7 @@ class Window(QMainWindow):
         self.model = Library()
         self.table = table = QTableView()
         table.setModel(self.model)
+        table.setTextElideMode(Qt.ElideMiddle)
         configure(table)
         for index in (1, 2):
             table.horizontalHeader().setSectionResizeMode(index, QHeaderView.Fixed)
@@ -264,20 +291,26 @@ class Window(QMainWindow):
 
     def takeout_page(self):
         page = self.page(3)
-        page.addWidget(label("Add extracted Google Photos folders or ZIP files. Originals stay in place."))
+        page.addWidget(label("Add Google Photos ZIPs or extracted folders. Sources stay read-only.", "heading"))
         row = QHBoxLayout()
         self.add_folder = button("Add folder", self.pick_export, "secondary")
-        self.add_zips = button("Add ZIP files", self.pick_zips, "secondary")
+        self.add_zips = button("Add ZIP files", self.pick_zips)
         self.remove = button("Remove selected", self.remove_sources, "secondary")
-        for control in (self.add_folder, self.add_zips, self.remove):
+        for control in (self.add_zips, self.add_folder, self.remove):
             row.addWidget(control)
         row.addStretch()
         page.addLayout(row)
         self.sources = QListWidget()
+        self.sources.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)
+        self.sources.setTextElideMode(Qt.ElideNone)
         self.sources.setSelectionMode(QAbstractItemView.ExtendedSelection)
         page.addWidget(self.sources)
-        self.split = QCheckBox("Parts of one export · Match across sources with the same relative folder")
+        self.split = QCheckBox("Parts of one export · Match sidecars across sources")
+        self.split.setEnabled(False)
         page.addWidget(self.split)
+        tip = label("Separate accounts? Leave this off. Use it only for parts of a single Takeout export.")
+        tip.setWordWrap(True)
+        page.addWidget(tip)
         self.run_import = button("Import sources", self.start_import)
         self.run_import.setEnabled(False)
         page.addWidget(self.run_import, 0, Qt.AlignLeft)
@@ -310,6 +343,7 @@ class Window(QMainWindow):
                 self.sources.addItem(str(path))
                 existing.add(path)
                 self.split.setChecked(False)
+        self.split.setEnabled(len(existing) > 1)
         self.run_import.setEnabled(bool(existing))
 
     def source_paths(self):
@@ -318,6 +352,8 @@ class Window(QMainWindow):
     def remove_sources(self):
         for item in self.sources.selectedItems():
             self.sources.takeItem(self.sources.row(item))
+            self.split.setChecked(False)
+        self.split.setEnabled(self.sources.count() > 1)
         self.run_import.setEnabled(bool(self.sources.count()))
 
     def start_import(self):
@@ -385,7 +421,7 @@ class Window(QMainWindow):
         self.exports.setEnabled(False)
         for nav in self.nav.buttons():
             nav.setEnabled(False)
-        self.choose.setText("Cancel verification" if worker.verify_root else "Cancel export")
+        self.choose.setText("Cancel verification" if worker.verify_roots else "Cancel export")
         self.status.setText("Checking files and destinations…")
         worker.progress.connect(self.status.setText)
         worker.finished.connect(self.export_finished)
@@ -398,21 +434,23 @@ class Window(QMainWindow):
         for nav in self.nav.buttons():
             nav.setEnabled(True)
         self.exports.setEnabled(True)
-        if not worker.verify_root:
+        if not worker.verify_roots:
             self.exports.invalidate()
             if worker.result:
+                self.exports.remember_export(worker.batches)
+                self.exports.model.update_rows()
                 for index, batch in enumerate(worker.batches):
                     if batch.files:
                         cell = self.exports.accounts.item(index, 2)
                         self.exports.accounts.blockSignals(True)
-                        cell.setText(f"Verified · {len(batch.files)}")
+                        cell.setText(f"Verified · {len(batch.files):,} · {size_text(batch.size)}")
                         cell.setToolTip(str(batch.root))
                         self.exports.accounts.blockSignals(False)
         self.exports.message.setText(worker.error or worker.result)
         if worker.error:
             self.status.setText("Stopped · See Export for details.")
-        elif worker.verify_root:
-            self.status.setText("Folder verification complete.")
+        elif worker.verify_roots:
+            self.status.setText("Verification complete.")
         else:
             self.status.setText("Hover over Verified for output paths. Upload only the Media folders.")
 
@@ -435,6 +473,7 @@ class Window(QMainWindow):
             self.worker = AnalysisWorker(self.model.items, self.review.mode.currentData())
             self.review.run.setText("Cancel analysis")
             self.images.run.setEnabled(False)
+        self.next_step.setEnabled(False)
         self.review.mode.setEnabled(False)
         self.choose.setText("Cancel analysis")
         self.browse.setText("Cancel analysis")
@@ -454,6 +493,7 @@ class Window(QMainWindow):
         self.timeline.run.setEnabled(bool(self.model.items))
         self.review.run.setEnabled(bool(self.model.items))
         self.review.mode.setEnabled(True)
+        self.update_step()
         self.choose.setText("＋  Scan folder")
         self.browse.setText("Browse files")
         self.run_import.setText("Import sources")
@@ -483,6 +523,7 @@ class Window(QMainWindow):
         self.timeline.run.setEnabled(False)
         self.exports.setEnabled(False)
         self.worker = Worker(root, split)
+        self.next_step.setEnabled(False)
         for widget in (self.add_folder, self.add_zips, self.remove, self.split):
             widget.setEnabled(False)
         self.run_import.setEnabled(True)
@@ -515,6 +556,8 @@ class Window(QMainWindow):
         self.review.run.setEnabled(bool(self.model.items))
         self.images.run.setEnabled(any(item.kind == 'Photo' for item in self.model.items))
         self.exports.setEnabled(True)
+        self.split.setEnabled(self.sources.count() > 1)
+        self.update_step()
         result = worker.result
         if result is None:
             self.status.setText(worker.error)
@@ -522,6 +565,7 @@ class Window(QMainWindow):
             return
         self.has_scan = True
         imported = isinstance(result, Report)
+        self.model.imported = imported
         self.metadata_filter.setCurrentIndex(0)
         self.metadata_filter.setVisible(imported)
         self.details.setVisible(imported)
@@ -555,12 +599,15 @@ class Window(QMainWindow):
             self.summary.setToolTip("\n".join(map(str, result.sources)))
             self.report.setText(f"Last import · {text} · {len(result.issues):,} JSON issues")
             self.issues.setStringList(result.issues)
-            self.status.setText(f"Import complete · {text} · {result.skipped:,} skipped")
+            self.status.setText(f"Import complete · {text} · {result.skipped:,} skipped"
+                                + (f" · Review {len(result.issues):,} JSON issues in Import Takeout"
+                                   if result.issues else ""))
             if result.items:
                 self.nav.button(1).click()
         else:
             self.report.setText("Import replaces the current library after it completes.")
             self.issues.setStringList([])
+        self.update_step()
         if self.history:
             try:
                 self.history.record(summary, result.skipped)

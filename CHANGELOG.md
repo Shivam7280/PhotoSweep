@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.8.5 · Source-only pre-release
+
+- Add a guided two-account rehearsal, source labels, next-step navigation and per-account utilization.
+- Prefer a dated duplicate, leave inconsistent groups for review and recheck the entire last export.
+- Clarify single-file confirmation, copy time eligibility and verification messages.
+- Reject linked scan ancestors and protect existing local guides when upgrading from 0.8.3.
+- Require the full 115-test suite with English OCR and zero skips on Windows.
+
 ## 0.8.4 · Source-only pre-release
 
 - Extend the private Windows setup recipe to verify and upgrade standalone and inherited 0.8.2 installations. The public release contains source only.
