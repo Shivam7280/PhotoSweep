@@ -1,32 +1,40 @@
 # Real per-user installations. Use only with an isolated test account.
-param([ValidateSet('Fresh','Upgrade','Upgrade081','Chain081','Upgrade082','Chain082','Upgrade083','Chain083')][string]$Mode='Fresh',
+param([ValidateSet('Fresh','Upgrade','Upgrade081','Chain081','Upgrade082','Chain082','Upgrade083','Chain083','Upgrade084','Chain084')][string]$Mode='Fresh',
       [string]$RuntimePython,
       [string]$EmptyPython,
       [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$PreviousSHA256,
       [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Baseline082SHA256,
       [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Baseline083SHA256,
+      [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Baseline084SHA256,
       [string]$SignTool,
       [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ExpectedThumbprint,
-      [ValidatePattern('^PhotoSweep-Phase22-[0-9a-f]{10}$')][string]$ResumeBaseline)
+      [ValidatePattern('^PhotoSweep-Phase24-[0-9a-f]{10}$')][string]$ResumeBaseline)
 $ErrorActionPreference = 'Stop'
-$legacy = $Mode -in 'Upgrade','Chain081','Chain082','Chain083'
-$from083 = $Mode -in 'Upgrade083','Chain083'
-if ($from083 -ne [bool]$Baseline083SHA256) {
-    throw 'Only Upgrade083 and Chain083 require the independently reviewed 0.8.3 setup SHA-256'
+$legacy = $Mode -eq 'Upgrade' -or $Mode -like 'Chain*'
+$prior = '0.8.0'
+$baselines = [ordered]@{
+    '0.8.1' = $PreviousSHA256
+    '0.8.2' = $Baseline082SHA256
+    '0.8.3' = $Baseline083SHA256
+    '0.8.4' = $Baseline084SHA256
 }
-$from082 = $Mode -in 'Upgrade082','Chain082'
-if ($from082 -ne [bool]$Baseline082SHA256) {
-    throw 'Only Upgrade082 and Chain082 require the independently reviewed 0.8.2 setup SHA-256'
+foreach ($release in $baselines.Keys) {
+    $code = $release.Replace('.','')
+    $selected = $Mode -in "Upgrade$code", "Chain$code"
+    if ($selected -ne [bool]$baselines[$release]) {
+        throw "Only Upgrade$code and Chain$code require the independently reviewed $release setup SHA-256"
+    }
+    if ($selected) { $prior = $release }
 }
-$from081 = $Mode -in 'Upgrade081','Chain081'
-if ($from081 -ne [bool]$PreviousSHA256) {
-    throw 'Only Upgrade081 and Chain081 require the independently reviewed 0.8.1 setup SHA-256'
-}
+$intermediate = $baselines.Contains($prior)
+$hasProfile = $prior -in '0.8.2','0.8.3','0.8.4'
+$setupOnly = @('tools/preflight.py','tools/upgrade-080.txt','tools/upgrade-081.txt',
+               'tools/upgrade-082.txt','tools/upgrade-083.txt','tools/upgrade-084.txt')
 if ($legacy -and ($RuntimePython -or $EmptyPython)) { throw 'Legacy upgrades use the registered interpreter' }
 $base = Split-Path $PSScriptRoot -Parent
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{C4B9D929-B060-4DA0-A329-CC950EF0274A}_is1'
 if (!$ResumeBaseline -and (Test-Path -LiteralPath $key)) { throw 'Existing Python edition detected' }
-$version = '0.8.5'
+$version = '0.8.6'
 $file = Join-Path $base "dist\private\PhotoSweep-$version-Windows-x64-Python.exe"
 $manifest = Get-Content (Join-Path $base 'build\online\inventory.json') -Raw | ConvertFrom-Json
 $hash = (Get-FileHash -LiteralPath $file).Hash
@@ -45,7 +53,7 @@ function Confirm-Executable([string]$Path) {
     }
 }
 Confirm-Executable $file
-$label = 'PhotoSweep-Phase22-' + [guid]::NewGuid().ToString('N').Substring(0,10)
+$label = 'PhotoSweep-Phase24-' + [guid]::NewGuid().ToString('N').Substring(0,10)
 if ($ResumeBaseline) {
     if (!$legacy) { throw 'Only an isolated baseline can resume' }
     $label = $ResumeBaseline
@@ -125,10 +133,9 @@ function Confirm-PreviousPayload([string]$Suffix) {
         if ((Get-FileHash -LiteralPath (Join-Path $target $relative)).Hash -ne $digest) { throw "Unexpected baseline file $relative" }
     }
 }
-if ($from081 -or $from082 -or $from083) {
-    $prior = if ($from083) { '0.8.3' } elseif ($from082) { '0.8.2' } else { '0.8.1' }
+if ($intermediate) {
     $suffix = $prior.Replace('.','')
-    $pin = if ($from083) { $Baseline083SHA256 } elseif ($from082) { $Baseline082SHA256 } else { $PreviousSHA256 }
+    $pin = $baselines[$prior]
     $previous = Join-Path $base "dist\private\PhotoSweep-$prior-Windows-x64-Python.exe"
     if ((Get-FileHash -LiteralPath $previous).Hash -ne $pin) { throw "Wrong $prior installer" }
     $info = (Get-Item -LiteralPath $previous).VersionInfo
@@ -160,7 +167,7 @@ if ($legacy) {
     $withPython = $flags + ' /PYTHON="' + $python + '"'
     $options = $withPython
 }
-if ($from081 -or $from082 -or $from083) {
+if ($intermediate) {
     $initial = if ($legacy) { $flags } else { $withPython + $dir }
     Invoke-PhaseCheck $previous $initial
     Confirm-Registration $prior
@@ -176,7 +183,7 @@ New-Item -ItemType File -Path $sentinel -Value 'Generated test data only' | Out-
 $original = (Get-FileHash -LiteralPath $sentinel).Hash
 $modified = (Get-Item -LiteralPath $sentinel).LastWriteTimeUtc
 $fixtureFiles = @()
-if ($from082 -or $from083) {
+if ($hasProfile) {
     $trial = $launch + ' "' + $PSScriptRoot + '\trial_data.py" '
     Invoke-PhaseCheck $python ($trial + 'seed "' + $root + '"') -Action 'seed_profile'
     $fixtureFiles = @(Get-ChildItem -LiteralPath "$target\Synthetic Profile" -Recurse -File)
@@ -202,7 +209,6 @@ function Confirm-Preservation {
     }
 }
 if ($Mode -ne 'Fresh') {
-    if (!$from081 -and !$from082 -and !$from083) { $prior = '0.8.0' }
     if (Test-Path -LiteralPath $marker) { throw 'Unexpected existing marker' }
     Copy-Item -LiteralPath $sentinel -Destination $marker
     $tracked = @($shortcut,"$target\unins000.exe","$target\unins000.dat")
@@ -231,22 +237,36 @@ if ($Mode -ne 'Fresh') {
         Move-Item -LiteralPath $message -Destination (Join-Path $root 'saved-message.txt')
     }
     $guide = Join-Path $target 'MIGRATION.md'
-    if (Test-Path -LiteralPath $guide) { throw 'Unexpected existing guide' }
+    if ($prior -eq '0.8.4') {
+        # The registered 0.8.4 payload owns this exact file. Test refusals
+        # against the temporary installation only, then restore a plain copy.
+        $savedGuide = Join-Path $root 'original-guide.md'
+        Move-Item -LiteralPath $guide -Destination $savedGuide
+        Invoke-PhaseCheck $file $options -Refusal 'missing_guide'
+        if (Test-Path -LiteralPath $guide) { throw 'Missing guide silently recreated' }
+        New-Item -ItemType HardLink -Path $guide -Target $savedGuide | Out-Null
+        Invoke-PhaseCheck $file $options -Refusal 'linked_guide'
+        Move-Item -LiteralPath $guide -Destination (Join-Path $root 'rejected-guide-link.md')
+    } elseif (Test-Path -LiteralPath $guide) { throw 'Unexpected existing guide' }
     New-Item -ItemType File -Path $guide -Value 'Synthetic user notes' | Out-Null
     $guideHash = (Get-FileHash -LiteralPath $guide).Hash
     Invoke-PhaseCheck $file $options -Refusal 'guide_conflict'
     if ((Get-FileHash -LiteralPath $guide).Hash -ne $guideHash) { throw 'Existing guide overwritten' }
     Move-Item -LiteralPath $guide -Destination (Join-Path $root 'preserved-guide.md')
+    if ($prior -eq '0.8.4') {
+        Copy-Item -LiteralPath $savedGuide -Destination $guide
+        Confirm-PreviousPayload $suffix
+    }
     $conflict = Join-Path $target 'notices\Inno-Setup.txt'
     $savedNotice = Join-Path $root 'original-notice.txt'
-    if ($from081 -or $from082 -or $from083) { Move-Item -LiteralPath $conflict -Destination $savedNotice }
+    if ($intermediate) { Move-Item -LiteralPath $conflict -Destination $savedNotice }
     if (Test-Path $conflict) { throw 'Unrecognised existing notice' }
     Set-Content -LiteralPath $conflict -Value 'Synthetic conflict'
     $conflictHash = (Get-FileHash $conflict).Hash
     Invoke-PhaseCheck $file $options -Refusal 'notice_conflict'
     if ((Get-FileHash $conflict).Hash -ne $conflictHash) { throw 'Conflict overwritten' }
     Move-Item -LiteralPath $conflict -Destination (Join-Path $root 'saved-conflict.txt')
-    if ($from081 -or $from082 -or $from083) { Move-Item -LiteralPath $savedNotice -Destination $conflict }
+    if ($intermediate) { Move-Item -LiteralPath $savedNotice -Destination $conflict }
     Confirm-Registration $prior
     # A genuine edit to a baseline file must never be silently replaced.
     $readme = Join-Path $target 'README.md'
@@ -260,7 +280,7 @@ if ($Mode -ne 'Fresh') {
     Move-Item -LiteralPath $backup -Destination $readme
     Confirm-Registration $prior
     Test-InstalledApp
-    if ($from081 -or $from082 -or $from083) { Confirm-PreviousPayload $suffix } else { Confirm-PreviousPayload '080' }
+    if ($intermediate) { Confirm-PreviousPayload $suffix } else { Confirm-PreviousPayload '080' }
     if (((Get-FileHash -LiteralPath $tracked).Hash -join ',') -ne $before) { throw 'Previous installation metadata changed' }
     Confirm-Preservation
     Write-Output "$prior still works after rejected redirection, notice conflict and changed file"
@@ -277,7 +297,7 @@ if ($signed -and !(Test-Path -LiteralPath "$target\unins000.msg" -PathType Leaf)
     throw 'Missing signed uninstaller message file'
 }
 foreach ($entry in $manifest.payload.PSObject.Properties) {
-    if ($entry.Name -in @('tools/preflight.py','tools/upgrade-080.txt','tools/upgrade-081.txt','tools/upgrade-082.txt','tools/upgrade-083.txt')) { continue }
+    if ($entry.Name -in $setupOnly) { continue }
     $relative = ($entry.Name -replace '^src/|^tools/', '') -replace '^licenses/', 'notices/'
     if ((Get-FileHash -LiteralPath (Join-Path $target $relative)).Hash -ne $entry.Value) { throw "Changed payload $relative" }
 }
@@ -292,7 +312,7 @@ if (Test-Path -LiteralPath $shortcut) {
     Invoke-PhaseCheck $link.TargetPath ($link.Arguments + ' --self-test')
     Write-Output 'Start menu launch command passed'
 } else { throw 'Missing Start menu shortcut' }
-if ($from082 -or $from083) {
+if ($hasProfile) {
     Confirm-Preservation
     Invoke-PhaseCheck $python ($trial + 'exercise "' + $root + '"') -Action 'verify_migration'
     Write-Output 'Verified two Takeout accounts, exact duplicate, restored copy times and two export manifests'
@@ -300,7 +320,7 @@ if ($from082 -or $from083) {
 if ($Mode -ne 'Fresh') { Confirm-Preservation }
 if ($Mode -eq 'Fresh') {
     $expected = @($manifest.payload.PSObject.Properties | Where-Object {
-        $_.Name -notin @('tools/preflight.py','tools/upgrade-080.txt','tools/upgrade-081.txt','tools/upgrade-082.txt','tools/upgrade-083.txt')
+        $_.Name -notin $setupOnly
     } | ForEach-Object { $_.Name -replace '^src/|^tools/', '' -replace '^licenses/', 'notices/' })
     $installed = @(Get-ChildItem -LiteralPath $target -File -Recurse -Force | ForEach-Object {
         $_.FullName.Substring($target.Length+1).Replace('\','/')
@@ -349,12 +369,12 @@ $record = [ordered]@{
     processes = $processCodes
 }
 if ($legacy) { $record.baseline_setup_sha256 = (Get-FileHash -LiteralPath $old).Hash.ToLowerInvariant() }
-if ($from082 -or $from083) {
+if ($hasProfile) {
     $record["baseline${suffix}_sha256"] = $pin.ToLowerInvariant()
     $record.preserved_fixture_files = $fixtureFiles.Count
     $record.migration = 'verified'
 }
-if ($from081) { $record.previous_setup_sha256 = $PreviousSHA256.ToLowerInvariant() }
+if ($prior -eq '0.8.1') { $record.previous_setup_sha256 = $PreviousSHA256.ToLowerInvariant() }
 $folder = Join-Path $base 'build\online\checks'
 New-Item -ItemType Directory -Path $folder -Force | Out-Null
 $record | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $folder "$label-$Mode.json") -Encoding ASCII

@@ -84,7 +84,7 @@ def test_manual_private_workflow(monkeypatch):
     monkeypatch.delenv("KIT_SHA256", raising=False)
     fetch = script("fetch_validation.py")
     assert fetch["PINS"] == script("scan_installer.py")["PINS"]
-    assert fetch["PREVIOUS"].endswith("PhotoSweep-0.8.3-Windows-x64-Python.exe")
+    assert fetch["PREVIOUS"].endswith("PhotoSweep-0.8.4-Windows-x64-Python.exe")
     wf = (ROOT / "tools/installer-validation.yml").read_text("utf-8-sig")
     for expected in ("workflow_dispatch:", "github.event.repository.private == true", "github.repository == vars.VALIDATION_REPOSITORY",
                      "inputs.free_only", "windows-2025", "timeout-minutes: 15", "permissions: {}", "contents: write",
@@ -93,7 +93,7 @@ def test_manual_private_workflow(monkeypatch):
     for forbidden in ("push:", "pull_request", "upload-artifact", "cache:", "actions: write"):
         assert forbidden not in wf
     host = (ROOT / "tools/hosted_validation.ps1").read_text("utf-8-sig")
-    assert "vars.PREVIOUS_SHA256" in wf and "'Fresh','Upgrade083','Upgrade','Chain083'" in host
+    assert "vars.PREVIOUS_SHA256" in wf and "'Fresh','Upgrade084','Upgrade','Chain084'" in host
     assert "-Credential $login -LoadUserProfile" in host and "Register-ScheduledTask" not in host
     assert "S-1-5-32-544" in host and "S-1-5-32-545" in host
     process = (ROOT / "tools/test-online.ps1").read_text()
@@ -135,6 +135,10 @@ def test_standard_account_guard_and_startup_log(tmp_path):
 
 
 @pytest.mark.parametrize(("arguments", "message"), [
+    (["-Mode", "Upgrade084"], "Only Upgrade084"),
+    (["-Mode", "Chain084"], "Only Upgrade084"),
+    (["-Mode", "chain084", "-Baseline084SHA256", "a" * 64, "-EmptyPython", "empty"], "Legacy upgrades use"),
+    (["-Mode", "Fresh", "-Baseline084SHA256", "b" * 64], "Only Upgrade084"),
     (["-Mode", "Upgrade083"], "Only Upgrade083"),
     (["-Mode", "Chain083"], "Only Upgrade083"),
     (["-Mode", "Fresh", "-Baseline083SHA256", "b" * 64], "Only Upgrade083"),
@@ -178,7 +182,7 @@ def test_upgrade_missing_runtime_preserves_existing_installation(tmp_path):
     assert {file.name: file.read_bytes() for file in app.iterdir()} == files
 
 
-@pytest.mark.parametrize("version", ["0.8.1", "0.8.2", "0.8.3"])
+@pytest.mark.parametrize("version", ["0.8.1", "0.8.2", "0.8.3", "0.8.4"])
 @pytest.mark.parametrize("legacy", [False, True])
 def test_upgrade_layout_checks_are_read_only(tmp_path, monkeypatch, legacy, version):
     check = script("preflight.py")["check_upgrade"]
@@ -190,6 +194,10 @@ def test_upgrade_layout_checks_are_read_only(tmp_path, monkeypatch, legacy, vers
         (root / name).write_bytes(b"original")
     digest = sha256(b"original").hexdigest()
     manifest = f"{digest}  launcher.py\n{digest}  {notice}"
+    guide = root / "MIGRATION.md"
+    if version == "0.8.4":
+        guide.write_bytes(b"original")
+        manifest += f"\n{digest}  MIGRATION.md"
     args = {"version": version, "installed_runtime": legacy}
     if legacy:
         (tmp_path / "upgrade-080.txt").write_text(f"{digest}  provision.py\n{digest}  windows-runtime.txt")
@@ -208,14 +216,20 @@ def test_upgrade_layout_checks_are_read_only(tmp_path, monkeypatch, legacy, vers
             check(root, manifest, **args)
         (root / "provision.py").write_bytes(b"original")
     check(root, manifest, **args)
-    guide = root / "MIGRATION.md"
-    guide.write_bytes(b"original")
-    with pytest.raises(ValueError, match="migration guide conflict"):
-        check(root, manifest, **args)
-    assert guide.read_bytes() == b"original"
-    guide.rename(root / "prior-guide.md")
+    if version == "0.8.4":
+        guide.write_bytes(b"edited")
+        with pytest.raises(ValueError, match="Changed"):
+            check(root, manifest, **args)
+        assert guide.read_bytes() == b"edited"
+        guide.write_bytes(b"original")
+    else:
+        guide.write_bytes(b"original")
+        with pytest.raises(ValueError, match="migration guide conflict"):
+            check(root, manifest, **args)
+        assert guide.read_bytes() == b"original"
+        guide.rename(root / "prior-guide.md")
     with pytest.raises(ValueError, match="Unknown upgrade"):
-        check(root, manifest, version="0.8.4", installed_runtime=legacy)
+        check(root, manifest, version="0.8.5", installed_runtime=legacy)
     (root / notice).write_bytes(b"edited")
     with pytest.raises(ValueError, match="Changed"):
         check(root, manifest, **args)
@@ -225,24 +239,61 @@ def test_upgrade_layout_checks_are_read_only(tmp_path, monkeypatch, legacy, vers
 
 
 @pytest.mark.parametrize("unexpected", ["runtime", "provision.py", "windows-runtime.txt"])
-@pytest.mark.parametrize("version", ["0.8.1", "0.8.2", "0.8.3"])
+@pytest.mark.parametrize("version", ["0.8.1", "0.8.2", "0.8.3", "0.8.4"])
 def test_rejects_mixed_runtime(tmp_path, unexpected, version):
     check = script("preflight.py")["check_upgrade"]
     for name in ("unins000.exe", "unins000.dat", unexpected):
         (tmp_path / name).write_bytes(b"preserve")
+    manifest = ""
+    if version == "0.8.4":
+        (tmp_path / "MIGRATION.md").write_bytes(b"guide")
+        manifest = sha256(b"guide").hexdigest() + "  MIGRATION.md"
     with pytest.raises(ValueError, match="Mixed runtime"):
-        check(tmp_path, "", version=version, installed_runtime=False)
+        check(tmp_path, manifest, version=version, installed_runtime=False)
     assert (tmp_path / unexpected).read_bytes() == b"preserve"
 
 
-@pytest.mark.parametrize("version", ["0.8.0", "0.8.1", "0.8.2", "0.8.3"])
+@pytest.mark.parametrize("version", ["0.8.0", "0.8.1", "0.8.2", "0.8.3", "0.8.4"])
 def test_setup_requires_the_complete_reviewed_manifest(version, tmp_path, monkeypatch):
     load = script("preflight.py")["load_manifest"]
+    # Inno extracts private copies. Sync clients may add hard links to the
+    # checkout while tests run. Never change the files in that checkout.
+    file = tmp_path / load.__globals__["BASELINES"][version][0]
+    source = ROOT / "tools" / file.name
+    load.__globals__["check_path"](source)
+    shutil.copyfile(source, file)
+    monkeypatch.setitem(load.__globals__, "__file__", str(tmp_path / "preflight.py"))
     original = load(version)
     assert "  launcher.py" in original
-    monkeypatch.setitem(load.__globals__, "__file__", str(tmp_path / "preflight.py"))
-    file = tmp_path / load.__globals__["BASELINES"][version][0]
+    alias = tmp_path / "second-link"
+    alias.hardlink_to(file)
+    with pytest.raises(ValueError, match="Unexpected file type"):
+        load(version)
+    assert alias.read_bytes() == original.encode("ascii")
+    file.rename(tmp_path / "linked-manifest")
     for invalid in (b"", original.splitlines()[0].encode("ascii"), b"changed"):
         file.write_bytes(invalid)
         with pytest.raises(ValueError, match="Unexpected upgrade manifest"):
             load(version)
+
+
+def test_084_requires_an_owned_unlinked_guide(tmp_path):
+    check = script("preflight.py")["check_upgrade"]
+    args = {"version": "0.8.4", "installed_runtime": False}
+    for name in ("unins000.exe", "unins000.dat"):
+        (tmp_path / name).write_bytes(b"setup")
+    guide = tmp_path / "MIGRATION.md"
+    with pytest.raises(ValueError, match="Missing migration guide entry"):
+        check(tmp_path, "", **args)
+    manifest = sha256(b"guide").hexdigest() + "  MIGRATION.md"
+    with pytest.raises(FileNotFoundError):
+        check(tmp_path, manifest, **args)
+    assert not guide.exists()
+    outside = tmp_path / "user-copy.md"
+    outside.write_bytes(b"guide")
+    guide.hardlink_to(outside)
+    before = outside.stat().st_mtime_ns
+    with pytest.raises(ValueError, match="Unexpected file type"):
+        check(tmp_path, manifest, **args)
+    assert outside.read_bytes() == guide.read_bytes() == b"guide"
+    assert outside.stat().st_mtime_ns == before

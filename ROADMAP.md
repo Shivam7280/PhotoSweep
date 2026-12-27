@@ -41,4 +41,8 @@
 
 23. **0.8.5 source-only pre-release.** Ship the two-account rehearsal, date-aware duplicate review and multi-folder verification. Validate all 115 tests on the release commit and tag. Keep Windows binaries private.
 
+24. **Private 0.8.5 Windows setup.** Validate standalone and inherited 0.8.4 upgrades, preserve existing user data and keep private binaries outside synced directories. Repeat clean-system checks on a future signed build.
+
+25. **0.8.6 source-only pre-release.** Include the 0.8.4 upgrade checks and require all 126 tests on the release commit and tag. Publish only the reviewed source ZIP and checksum.
+
 Follow the [release checklist](RELEASE.md) for a source-only release. Keep installers private until the binary gate is complete.

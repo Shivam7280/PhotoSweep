@@ -44,16 +44,16 @@ function Invoke-StandardTrial {
     $empty = Join-Path $root 'empty-runtime'
     & $Python -I -B -m venv --without-pip $empty
     if ($LASTEXITCODE) { throw 'Empty venv failed' }
-    $pin = Join-Path $root 'dist\private\PhotoSweep-0.8.3-Windows-x64-Python.exe.sha256'
-    foreach ($mode in 'Fresh','Upgrade083','Upgrade','Chain083') {
+    $pin = Join-Path $root 'dist\private\PhotoSweep-0.8.4-Windows-x64-Python.exe.sha256'
+    foreach ($mode in 'Fresh','Upgrade084','Upgrade','Chain084') {
         Write-Output "Starting $mode trial"
         $options = @{}
-        if ($mode -in 'Fresh','Upgrade083') {
+        if ($mode -in 'Fresh','Upgrade084') {
             $options.RuntimePython = $exe
             $options.EmptyPython = Join-Path $empty 'Scripts\python.exe'
         }
-        if ($mode -in 'Upgrade083','Chain083') {
-            $options.Baseline083SHA256 = (Get-Content -LiteralPath $pin -Raw).Trim()
+        if ($mode -in 'Upgrade084','Chain084') {
+            $options.Baseline084SHA256 = (Get-Content -LiteralPath $pin -Raw).Trim()
         }
         & "$PSScriptRoot\test-online.ps1" -Mode $mode @options
         $records = @(Get-ChildItem -LiteralPath "$root\build\online\checks" -Filter "*-$mode.json")

@@ -37,7 +37,10 @@ def check_lock(text):
         raise ValueError(f"Missing wheels for {sorted(pending)}")
 
 
-SETUP_ONLY = ("tools/preflight.py", "tools/upgrade-080.txt", "tools/upgrade-081.txt", "tools/upgrade-082.txt", "tools/upgrade-083.txt")
+SETUP_ONLY = (
+    "tools/preflight.py", "tools/upgrade-080.txt", "tools/upgrade-081.txt",
+    "tools/upgrade-082.txt", "tools/upgrade-083.txt", "tools/upgrade-084.txt",
+)
 
 
 def inventory():

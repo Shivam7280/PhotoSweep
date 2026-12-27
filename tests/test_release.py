@@ -100,9 +100,16 @@ def test_online_payload(monkeypatch):
     assert {line.split("  ")[1] for line in latest} == installed
     assert len(latest) == len(installed)
     assert entries["tools/upgrade-083.txt"] == "a19bfd548f783a2cac19823855f4be169d363a419ff6beab187b32977833ab86"
+    owned = (ROOT / "tools/upgrade-084.txt").read_text("ascii").splitlines()
+    assert {line.split("  ")[1] for line in owned} == installed | {"MIGRATION.md"}
+    assert len(owned) == len(installed) + 1
+    assert entries["tools/upgrade-084.txt"] == "1b159051d5db5854216ad4446984d12b2a542eecf579b29972ea03756b06d675"
     assert "licenses/LGPL-3.0.txt" in entries
     setup = (ROOT / "tools/online.iss").read_text(encoding="utf-8-sig")
     assert f'#define AppVersion "{online.VERSION}"' in setup
+    assert "PreviousVersion = '0.8.4'" in setup
+    assert 'Source: "upgrade-084.txt"; Flags: dontcopy' in setup
+    assert "ExtractTemporaryFile('upgrade-084.txt')" in setup
     assert "external" not in setup and "PrivilegesRequired=lowest" in setup
     assert "DOWNLOAD" not in setup and "[UninstallDelete]" not in setup
     assert "VersionInfoProductName=PhotoSweep\n" in setup
@@ -416,7 +423,7 @@ def test_public_release_excludes_private_inputs(monkeypatch):
     workflow = (ROOT / ".github/workflows/windows.yml").read_text("utf-8")
     assert "contents: read" in workflow and "python tools/source_release.py" in workflow
     assert "'eng' -notin $langs" in workflow and "Tesseract checksum mismatch" in workflow
-    assert "$count -lt 115" in workflow and "SelectNodes('//skipped')" in workflow
+    assert "$count -lt 126" in workflow and "SelectNodes('//skipped')" in workflow
     for marker in ("contents: write", "upload-artifact", "fetch_validation", "hosted_validation", "GH_TOKEN"):
         assert marker not in workflow
 

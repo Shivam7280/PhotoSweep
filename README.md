@@ -2,20 +2,20 @@
 
 **Review Google Photos Takeout exports on Windows without uploading your library.** PhotoSweep finds duplicates, highlights screenshots and documents, recovers likely capture dates and prepares verified media folders for re-upload.
 
-**0.8.5 · Source-only pre-release · Python 3.12 · [GPL-3.0-only](LICENSE)**
+**0.8.6 · Source-only pre-release · Python 3.12 · [GPL-3.0-only](LICENSE)**
 
 ## Windows source pre-release
 
-Download **PhotoSweep-0.8.5-source.zip** and **PhotoSweep-0.8.5-source.zip.sha256** from the [v0.8.5 pre-release](https://github.com/Shivam7280/PhotoSweep/releases/tag/v0.8.5). The Windows installer stays private pending production signing and clean Windows 10 and 11 validation. See the [code signing policy](CODE_SIGNING_POLICY.md) and [component review](THIRD_PARTY.md).
+Download **PhotoSweep-0.8.6-source.zip** and **PhotoSweep-0.8.6-source.zip.sha256** from the [v0.8.6 pre-release](https://github.com/Shivam7280/PhotoSweep/releases/tag/v0.8.6). The Windows installer stays private pending production signing and clean Windows 10 and 11 validation. See the [code signing policy](CODE_SIGNING_POLICY.md) and [component review](THIRD_PARTY.md).
 
 In PowerShell, start in the download directory. Use an empty destination outside your photo library. The checksum covers the named ZIP only. GitHub creates separate automatic archives.
 
 ~~~powershell
-$zip = 'PhotoSweep-0.8.5-source.zip'
+$zip = 'PhotoSweep-0.8.6-source.zip'
 $expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
 Expand-Archive -LiteralPath $zip -DestinationPath .\PhotoSweep-test
-Set-Location .\PhotoSweep-test\PhotoSweep-0.8.5
+Set-Location .\PhotoSweep-test\PhotoSweep-0.8.6
 ~~~
 
 ## Run from source

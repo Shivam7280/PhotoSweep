@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.6 · Source-only pre-release
+
+- Extend the private setup recipe to upgrade the verified 0.8.4 Python edition in place with either an external or inherited runtime.
+- Verify the existing migration guide and preserve unrelated files. Refuse missing, linked or edited installation files before writing.
+- Exercise the standard installation and both upgrade layouts in isolated local storage with synthetic profiles.
+- Require all 126 tests to pass without skips in Windows CI. Public downloads contain source only.
+
 ## 0.8.5 · Source-only pre-release
 
 - Add a guided two-account rehearsal, source labels, next-step navigation and per-account utilization.

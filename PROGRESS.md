@@ -1,5 +1,19 @@
 # Progress
 
+## Phase 25 - 0.8.6 source-only pre-release
+
+The source package includes the Phase 24 setup changes, the pinned 0.8.4 file list and regression tests for both upgrade layouts. Windows CI now requires at least 126 tests and rejects any skip. The [publication checklist](RELEASE.md#github-publication-gate) requires green runs on the branch and tag plus a byte comparison of the source ZIP with the reviewed commit.
+
+The [release notes](RELEASE_NOTES.md) cover installing from source and rehearsing with generated archives. The earlier unsigned installer stays private. Production signing, validation of the exact signed build and clean Windows 10 and 11 trials remain open.
+
+## Phase 24 - Private 0.8.5 Windows upgrade
+
+The Python installer now accepts the verified 0.8.4 edition at its existing location. Setup checks its 32 installed files, including the migration guide. The guide must be original and unlinked. Earlier versions still protect an unrelated file in that location. Standalone installations use a trusted external Python environment and inherited installations keep the runtime installed by 0.8.0.
+
+Build and test in an independent local workspace outside synced folders. The manifest regression test now mirrors the temporary files extracted by Inno Setup and also rejects a hard link to an otherwise valid manifest. The [Windows testing procedure](WINDOWS_TESTING.md) includes the two 0.8.4 upgrade paths, prior-version controls and synthetic data preservation checks. Keep the installer, private test inputs and diagnostic records outside Git. The published v0.8.5 tag remains source-only.
+
+All 126 tests passed without skips. Both 0.8.4 upgrade paths, the 0.8.3 regression, fresh setup, startup, removal and same-directory reinstall passed on the Windows development machine. The [private trial record](RELEASE.md#phase-24-private-085-candidate) describes the scope. The ten-item rehearsal verified eight exported copies and dates, two duplicate groups and unchanged inputs. Production signing and clean Windows 10 and 11 trials remain pending.
+
 ## Phase 23 - 0.8.5 source-only pre-release
 
 The source release includes the [generated migration rehearsal](MIGRATION.md), safer exact-copy selection, clearer account allocations and a one-click recheck of all destinations used by the last export. Source users can generate the two sample ZIPs locally. The download contains no sample media, personal libraries or Windows installer.

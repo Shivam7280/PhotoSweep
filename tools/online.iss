@@ -1,4 +1,4 @@
-#define AppVersion "0.8.5"
+#define AppVersion "0.8.6"
 [Setup]
 AppId={{C4B9D929-B060-4DA0-A329-CC950EF0274A}
 AppName=PhotoSweep (Python)
@@ -37,6 +37,7 @@ Source: "upgrade-080.txt"; Flags: dontcopy
 Source: "upgrade-081.txt"; Flags: dontcopy
 Source: "upgrade-082.txt"; Flags: dontcopy
 Source: "upgrade-083.txt"; Flags: dontcopy
+Source: "upgrade-084.txt"; Flags: dontcopy
 #include "..\build\online\payload.iss"
 
 [Icons]
@@ -70,16 +71,17 @@ begin
   PreviousVersion := 'fresh';
   if RegKeyExists(HKCU, UninstallKey) then begin
     Result := RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', PreviousVersion) and
-      ((PreviousVersion = '0.8.0') or (PreviousVersion = '0.8.1') or (PreviousVersion = '0.8.2') or (PreviousVersion = '0.8.3')) and
+      ((PreviousVersion = '0.8.0') or (PreviousVersion = '0.8.1') or (PreviousVersion = '0.8.2') or
+       (PreviousVersion = '0.8.3') or (PreviousVersion = '0.8.4')) and
       RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', Previous) and
       (Previous <> '') and DirExists(Previous);
     if not Result then begin
-      SuppressibleMsgBox('Only registered PhotoSweep Python 0.8.0, 0.8.1, 0.8.2 and 0.8.3 installations can be upgraded.',
+      SuppressibleMsgBox('Only registered PhotoSweep Python 0.8.0, 0.8.1, 0.8.2, 0.8.3 and 0.8.4 installations can be upgraded.',
         mbError, MB_OK, IDOK);
       exit;
     end;
     Previous := RemoveBackslashUnlessRoot(Previous);
-    { 0.8.1, 0.8.2 and 0.8.3 can inherit a runtime from 0.8.0. Preflight verifies the legacy files
+    { 0.8.1, 0.8.2, 0.8.3 and 0.8.4 can inherit a runtime from 0.8.0. Preflight verifies the legacy files
       before using the directory. Never run an interpreter from a shortcut. }
     UseInstalledRuntime := (PreviousVersion = '0.8.0') or DirExists(Previous + '\runtime');
     if not UseInstalledRuntime then exit;
@@ -136,6 +138,7 @@ begin
     ExtractTemporaryFile('upgrade-081.txt');
     ExtractTemporaryFile('upgrade-082.txt');
     ExtractTemporaryFile('upgrade-083.txt');
+    ExtractTemporaryFile('upgrade-084.txt');
     ChecksExtracted := True;
   end;
   Result := 'Check Python 3.12 x64 and the required packages. Setup has not changed the app.';
