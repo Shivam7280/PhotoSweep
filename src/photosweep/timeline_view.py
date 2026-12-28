@@ -1,8 +1,9 @@
 """Session-only timestamp evidence selection and chronological path previews."""
 
 from pathlib import Path
+from zoneinfo import ZoneInfo, available_timezones
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, QThread, Qt, Signal
+from PySide6.QtCore import QAbstractTableModel, QModelIndex, QThread, QTimeZone, Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QHBoxLayout, QHeaderView, QPlainTextEdit,
     QPushButton, QTableView, QVBoxLayout, QWidget,
@@ -16,16 +17,17 @@ from .timeline import plan, recover
 class TimelineWorker(QThread):
     progress = Signal(str)
 
-    def __init__(self, items):
+    def __init__(self, items, camera_zone=None):
         super().__init__()
         self.items = items
+        self.camera_zone = camera_zone
         self.result = None
         self.error = ""
         self.cancelled = False
 
     def run(self):
         try:
-            self.result = recover(self.items, self.isInterruptionRequested, self.progress.emit)
+            self.result = recover(self.items, self.isInterruptionRequested, self.progress.emit, self.camera_zone)
         except Cancelled:
             self.error = "Timestamp recovery cancelled."
         except Exception as exc:
@@ -56,7 +58,7 @@ class Paths(QAbstractTableModel):
         row = self.rows[index.row()]
         if role == Qt.ToolTipRole:
             return f"{row.item.path}\n→ {row.destination}"
-        date = row.selected.display(self.utc) if row.selected else "Unknown"
+        date = row.displayed(self.utc).display() if row.selected else "Unknown"
         return (date, row.status, Path(row.item.path).name, row.destination)[index.column()]
 
 
@@ -80,6 +82,23 @@ class TimelineView(QWidget):
         self.run = QPushButton("Recover dates")
         bar.addWidget(self.run)
         page.addLayout(bar)
+        clocks = QHBoxLayout()
+        clocks.addWidget(caption("Camera time zone"))
+        self.camera = QComboBox()
+        self.camera.setMinimumContentsLength(23)
+        self.camera.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.camera.addItem("Unknown · no assumption", "")
+        for name in sorted(available_timezones()):
+            self.camera.addItem(name, name)
+        local = bytes(QTimeZone.systemTimeZoneId()).decode("ascii", "ignore")
+        if local == "Asia/Calcutta":
+            local = "Asia/Kolkata"
+        self.camera.setCurrentIndex(max(0, self.camera.findData(local)))
+        self.camera.setToolTip("Select the camera clock zone for this batch. Explicit offsets stay intact.")
+        self.camera.currentIndexChanged.connect(self.clock_changed)
+        clocks.addWidget(self.camera)
+        clocks.addWidget(caption("Applies to filenames and dates without offsets."), 1)
+        page.addLayout(clocks)
         self.summary = caption("")
         page.addWidget(self.summary)
         self.model = Paths()
@@ -105,9 +124,18 @@ class TimelineView(QWidget):
         self.detail.setReadOnly(True)
         self.detail.setMaximumHeight(128)
         page.addWidget(self.detail)
-        page.addWidget(caption("Preview only. Dates without offsets stay as recorded. No files or folders are changed."))
+        page.addWidget(caption("Preview only. Use Unknown for mixed camera zones. Resolve conflicts before exporting."))
         self.revision = 0
         self.reset(0)
+
+    def camera_zone(self):
+        name = self.camera.currentData()
+        return ZoneInfo(name) if name else None
+
+    def clock_changed(self):
+        if self.entries:
+            self.display([])
+            self.summary.setText("Camera zone changed. Recover dates again before previewing an export.")
 
     def reset(self, count):
         self.run.setEnabled(bool(count))
@@ -121,6 +149,7 @@ class TimelineView(QWidget):
         self.filter.blockSignals(True)
         self.filter.setCurrentIndex(0)
         self.filter.blockSignals(False)
+        self.zone.setItemText(0, "Camera time" if entries and entries[0].camera_zone else "As recorded")
         self.refresh()
 
     def refresh(self, *args, keep=None):

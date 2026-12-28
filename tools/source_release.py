@@ -15,12 +15,12 @@ PREFIX = f"PhotoSweep-{VERSION}"
 MODEL = "fcaa666d2b3ac84acd0d72ce84814d0a1fcc7b4de43ca255e522953a57fa9fac"
 DOCUMENTS = {name + ".md" for name in """
     AGENTS ARCHITECTURE CHANGELOG CODE_SIGNING_POLICY CONTRIBUTING MIGRATION NATIVE PERFORMANCE PROGRESS
-    README RELEASE RELEASE_NOTES ROADMAP SECURITY SIGNING THIRD_PARTY WINDOWS_TESTING
+    PRIVACY README RELEASE RELEASE_NOTES ROADMAP SECURITY SIGNING THIRD_PARTY WINDOWS_TESTING
 """.split()}
 ALLOWED = re.compile(
     r"(?:LICENSE|\.gitignore|\.gitattributes|pyproject\.toml|licenses/(?:L?GPL-[0-9.]+|Inno-Setup)\.txt"
     r"|src/photosweep/(?:[a-z_]+\.py|layout\.onnx)|tests/test_[a-z_]+\.py"
-    r"|tools/(?:installer-validation\.yml|(?:audit_bundle|benchmark|fetch_validation|freeze|launcher|online|"
+    r"|tools/(?:installer-validation\.yml|(?:audit_bundle|package_windows|benchmark|fetch_validation|freeze|launcher|online|"
     r"pilot|preflight|scan_installer|source_release|train_classifier|trial_data|wheel_audit)\.py|test-(?:installer|online)\.ps1|"
     r"(?:build|verify-signature|hosted_validation)\.ps1|(?:installer|online)\.iss|"
     r"upgrade-08[012345]\.txt|windows-runtime\.txt|release-requirements\.txt)"

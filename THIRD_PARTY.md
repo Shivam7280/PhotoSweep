@@ -1,4 +1,12 @@
-# Windows distribution review for 0.8.6
+# Windows distribution review for 1.0.0
+
+## Standalone candidate · private only
+
+The Windows x64 build packages CPython 3.12 and libraries recorded in the local bundle inventory. It includes [tzdata](https://pypi.org/project/tzdata/) 2026.6 with its license notices, PySide6, PyAV, OpenCV, ONNX Runtime, Pillow, numerical libraries and the synthetic classifier. The packaging script copies the interpreter license and discovered package notices. The separate OCR folder holds [Tesseract](https://github.com/tesseract-ocr/tesseract), [English language data](https://github.com/tesseract-ocr/tessdata/blob/main/LICENSE) and the native libraries required by this build. A hash list is included. Retain the Apache-2.0 notices and review the individual dependency licenses before distribution.
+
+The frozen codec inventory confirms imports of x264 and x265. The outstanding [native findings](NATIVE.md) still apply. Verify complete corresponding source, build materials, Qt replacement rights, compiler runtime rights and all notices on the exact shipping build. A successful private test grants no clearance to publish. The source package includes code and build recipes only, with no third-party runtime payloads.
+
+## Historical Python editions
 
 **Earlier private Python candidate.** The 0.8.1 installer distributes PhotoSweep source, the synthetic classifier, a trainer, project documentation, license texts and two setup checks (a Python script and baseline hashes). PhotoSweep code and model use GPL-3.0-only. Keep the license, source and notices together. The baseline hashes identify earlier files without distributing them.
 

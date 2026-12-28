@@ -159,6 +159,12 @@ class ExportView(QWidget):
             "Only dated or reviewed times with a known UTC offset qualify.")
         self.restore_times.toggled.connect(self.invalidate)
         actions.addWidget(self.restore_times)
+        self.embed_dates = QCheckBox("Fill missing dates")
+        self.embed_dates.setToolTip(
+            "Opt in to missing EXIF on plain JPEGs and empty creation fields in supported MP4/MOV files. "
+            "Only new copies change. Existing metadata is preserved.")
+        self.embed_dates.toggled.connect(self.invalidate)
+        actions.addWidget(self.embed_dates)
         self.preview = self.action(actions, "Preview split", self.allocate)
         body.addLayout(actions)
         self.table = QTableView()
@@ -191,6 +197,7 @@ class ExportView(QWidget):
         self.items = items
         self.sources = sources
         self.restore_times.setChecked(False)
+        self.embed_dates.setChecked(False)
         self.snapshot_key = None
         self.model.excluded.clear()
         self.model.automatic.clear()
@@ -201,9 +208,10 @@ class ExportView(QWidget):
 
     def sync(self):
         self.restore_times.setEnabled(bool(self.timeline.entries))
+        self.embed_dates.setEnabled(bool(self.timeline.entries))
         self.skip.setEnabled(bool(self.review.result.exact))
         state = (self.timeline.revision, self.timeline.layout_choice.currentIndex(),
-                 self.timeline.model.utc, self.restore_times.isChecked())
+                 self.timeline.model.utc, self.restore_times.isChecked(), self.embed_dates.isChecked())
         if self.snapshot_key == state:
             return False
         if self.snapshot_key and self.snapshot_key[0] != state[0]:
@@ -213,7 +221,8 @@ class ExportView(QWidget):
             self.invalidate()
         self.snapshot_key = state
         files = collection(self.items, self.timeline.entries, self.timeline.model.utc,
-                           restore_times=self.restore_times.isChecked())
+                           restore_times=self.restore_times.isChecked(),
+                           embed_dates=self.embed_dates.isChecked())
         if files != self.model.files:
             self.model.beginResetModel()
             self.model.files = files
@@ -335,6 +344,9 @@ class ExportView(QWidget):
         if self.model.automatic:
             saved = size_text(sum(m.size for m in self.model.automatic))
             self.message.setText(self.message.text() + f" · Copies skipped {saved}")
+        if self.embed_dates.isChecked() and self.timeline.entries:
+            count = sum(f.embed is not None for f in files)
+            self.message.setText(self.message.text() + f" · Check embedded dates {count:,}/{len(files):,}")
         self.run.setEnabled(True)
 
     def confirm(self):
@@ -356,7 +368,13 @@ class ExportView(QWidget):
             else:
                 timing = (f"Set the modification time of {eligible:,} of {len(files):,} copies to their capture time. "
                           "Other copies keep their export time.")
-            details += f"\n\n{timing} Embedded metadata stays unchanged."
+            details += f"\n\n{timing}"
+            if not self.embed_dates.isChecked():
+                details += " Embedded metadata stays unchanged."
+        if self.embed_dates.isChecked() and self.timeline.entries:
+            details += ("\n\nFill missing capture dates on eligible JPEG and video copies only. "
+                        "This can change file bytes. No re-encoding. Existing tags stay intact. "
+                        "Check the capture result in each manifest before uploading.")
         dialog.setInformativeText(details)
         dialog.setStandardButtons(QMessageBox.Yes | QMessageBox.Cancel)
         dialog.setDefaultButton(QMessageBox.Cancel)

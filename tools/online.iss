@@ -1,4 +1,4 @@
-#define AppVersion "0.8.6"
+#define AppVersion "1.0.0"
 [Setup]
 AppId={{C4B9D929-B060-4DA0-A329-CC950EF0274A}
 AppName=PhotoSweep (Python)

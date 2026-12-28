@@ -37,7 +37,7 @@ if ($legacy -and ($RuntimePython -or $EmptyPython)) { throw 'Legacy upgrades use
 $base = Split-Path $PSScriptRoot -Parent
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{C4B9D929-B060-4DA0-A329-CC950EF0274A}_is1'
 if (!$ResumeBaseline -and (Test-Path -LiteralPath $key)) { throw 'Existing Python edition detected' }
-$version = '0.8.6'
+$version = '1.0.0'
 $file = Join-Path $base "dist\private\PhotoSweep-$version-Windows-x64-Python.exe"
 $manifest = Get-Content (Join-Path $base 'build\online\inventory.json') -Raw | ConvertFrom-Json
 $hash = (Get-FileHash -LiteralPath $file).Hash

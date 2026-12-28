@@ -2,25 +2,17 @@
 
 **Review Google Photos Takeout exports on Windows without uploading your library.** PhotoSweep finds duplicates, highlights screenshots and documents, recovers likely capture dates and prepares verified media folders for re-upload.
 
-**0.8.6 · Source-only pre-release · Python 3.12 · [GPL-3.0-only](LICENSE)**
+**1.0.0 candidate · Windows x64 · [GPL-3.0-only](LICENSE) · [Privacy](PRIVACY.md)**
 
-## Windows source pre-release
+## Install and run
 
-Download **PhotoSweep-0.8.6-source.zip** and **PhotoSweep-0.8.6-source.zip.sha256** from the [v0.8.6 pre-release](https://github.com/Shivam7280/PhotoSweep/releases/tag/v0.8.6). The Windows installer stays private pending production signing and clean Windows 10 and 11 validation. See the [code signing policy](CODE_SIGNING_POLICY.md) and [component review](THIRD_PARTY.md).
+The [published v0.8.6 pre-release](https://github.com/Shivam7280/PhotoSweep/releases/tag/v0.8.6) contains source only. This branch prepares v1.0.0. No stable v1.0 installer has been published. The private standalone Windows candidate includes Python, English OCR, Pillow, FFmpeg through PyAV, the ONNX classifier and time-zone data. It needs no project folder or developer environment. Do not redistribute the unsigned setup or bypass Windows protections.
 
-In PowerShell, start in the download directory. Use an empty destination outside your photo library. The checksum covers the named ZIP only. GitHub creates separate automatic archives.
-
-~~~powershell
-$zip = 'PhotoSweep-0.8.6-source.zip'
-$expected = ((Get-Content -LiteralPath "$zip.sha256" -Raw) -split '\s+')[0]
-if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $expected) { throw 'Checksum mismatch' }
-Expand-Archive -LiteralPath $zip -DestinationPath .\PhotoSweep-test
-Set-Location .\PhotoSweep-test\PhotoSweep-0.8.6
-~~~
+For approved local testing, check SHA-256 against the independently supplied value, close the earlier app and run setup for your own user. Start **PhotoSweep** from Start. The older **PhotoSweep (Python)** edition keeps its separate registration and runtime. Both use the same scan history. Close one before opening the other. Keep the Python edition's environment while that edition is installed. Remove the standalone edition using **Settings → Apps → Installed apps → PhotoSweep**.
 
 ## Run from source
 
-Use 64-bit Python 3.12. In PowerShell, run these commands from the extracted folder containing pyproject.toml. Installation needs access to a package index or a local wheel directory.
+Use 64-bit Python 3.12. Start in a checkout of this branch or the reviewed **PhotoSweep-1.0.0-source.zip** after comparing its SHA-256 with the supplied checksum. Install in a new folder outside media directories. The source installation needs access to a package index or local wheels.
 
 ~~~powershell
 py -3.12 -m venv .venv
@@ -28,8 +20,6 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m photosweep
 ~~~
-
-To reopen PhotoSweep, run the last command in the same directory. To try this pre-release alongside a previous version, use a new folder and virtual environment. The application uses the same local scan history for both versions.
 
 ## Migration rehearsal
 
@@ -39,7 +29,7 @@ Read the [two-account migration guide](MIGRATION.md) before working with copies 
 
 1. Open **Import Takeout** and add the ZIP files or extracted folders. Use **Scan folder** for ordinary media folders.
 2. Run **Duplicates** and **Image review**. Inspect suggestions before excluding anything.
-3. In **Timeline**, choose **Recover dates**, compare conflicting evidence and pick a layout.
+3. In **Timeline**, check **Camera time zone**, choose **Recover dates**, compare conflicting evidence and pick a layout.
 4. In **Export**, choose separate local destinations, enter available capacity and review the split before copying. Use **Verify folder** to recheck a completed export.
 
 Original media stays in place. PhotoSweep does not access cloud accounts. If you select a folder managed by another sync application, that application may upload its contents. Keep independent backups.
@@ -48,7 +38,7 @@ Original media stays in place. PhotoSweep does not access cloud accounts. If you
 
 ## Optional tools
 
-For English OCR install Tesseract with the `eng` language data. PhotoSweep looks in the standard Windows Program Files Tesseract-OCR directory, then on PATH. Run `tesseract --list-langs` if installed on PATH and check for `eng`. Restart the app after changing PATH. For timestamp recovery install ExifTool and FFprobe (included with FFmpeg) separately. Make them available on PATH and verify with `exiftool -ver` and `ffprobe -version`. PhotoSweep also checks the Windows user Programs directory for ExifTool and FFmpeg installations. If either tool is missing, the app records a note and tries Pillow for photos or PyAV for videos. These fallbacks may read fewer tags.
+Source edition only. For English OCR install Tesseract with the `eng` language data. PhotoSweep looks in the standard Windows Program Files Tesseract-OCR directory, then on PATH. Run `tesseract --list-langs` if installed on PATH and check for `eng`. Restart the app after changing PATH. For timestamp recovery install ExifTool and FFprobe (included with FFmpeg) separately. Make them available on PATH and verify with `exiftool -ver` and `ffprobe -version`. PhotoSweep also checks the Windows user Programs directory for ExifTool and FFmpeg installations. If either tool is missing, the app records a note and tries Pillow for photos or PyAV for videos. These fallbacks may read fewer tags.
 
 ## First scan
 
@@ -93,7 +83,7 @@ The offline classifier was trained on generated layouts. It may miss unfamiliar 
 
 1. Scan a folder or import Takeout sources. Choose **Timeline** → **Recover dates**. This checks the entire current library, including media in ZIP files. Use Import Takeout for sidecar dates. Ordinary folder scans ignore JSON.
 2. Select **Year / Month**, **Year / Month / Day** or **Year**. For example, a March 2021 photo can appear as `2021/03/15/IMG_1234.jpg`. The table sorts by the proposed date. Files without usable evidence appear last in `Undated`.
-3. **As recorded** keeps the source clock time. **UTC if known** converts offset-aware times before sorting and grouping, which can change the day or year. Z denotes UTC. Times without an offset stay as recorded. A date-only filename never supplies an invented time of day.
+3. Check **Camera time zone** before recovery. The selector suggests the Windows zone when available. Select **Asia/Kolkata** for India local clocks. Choose **Unknown** for mixed-zone batches or process each zone separately. Camera time shows the instant in the chosen zone. **As recorded** keeps the source clock time when the zone is unknown. **UTC if known** converts offset-aware times before sorting and grouping, which can change the day or year. Z denotes UTC. Times without an offset stay as recorded. A date-only filename never supplies an invented time of day.
 4. Filter by **Conflict** to inspect disagreements. Select a row and use the menu below the table to choose an available source, leave the file undated or restore automatic selection. **Reviewed** shows manual decisions. **With notes** includes read failures and other context.
 5. Check the preview paths. Names that collide within a proposed folder receive suffixes such as ` (2)` before the extension. Filtering never changes the names. Changing the layout, time basis or chosen date may change them.
 
@@ -101,14 +91,20 @@ Automatic selection prefers an embedded original photo date or explicit QuickTim
 
 These are proposals. The preview creates no folders and never edits timestamps, metadata or files. It does not check an existing destination. A completed recovery, new scan or import replaces prior choices. Cancellation preserves the last completed preview. Close the app to discard it.
 
+When both sources have known offsets, a filename within two minutes of the preferred timestamp is treated as supporting evidence. Independent embedded and Takeout timestamps use a two-second tolerance. Daylight-saving gaps and repeated local times stay unresolved. A date without a time cannot supply a precise instant.
+
 ## Export verified collections
+
+**Fill missing dates** is optional and off by default. It can add EXIF to a JPEG without an EXIF block or fill empty creation fields in a simple MP4, M4V or MOV container. This changes the copy checksum without re-encoding. It reserves up to 512 extra bytes per eligible JPEG. Existing tags are never replaced. **Set copy times** is independent and changes filesystem modification times only.
+
+Review the private manifest before upload. A capture result of **added** or **present** means that an independent reader confirmed the selected instant to the second. **unchanged-unverified** or no capture result gives no such guarantee. See the [pilot guide](MIGRATION.md) for the re-upload test.
 
 PhotoSweep prepares local folders for re-upload. You supply each account's available capacity. There is no cloud login, live quota lookup or direct transfer. Choose an unsynced folder if you want to keep everything offline. An external sync client may upload files in its folders, including temporary files and manifests.
 
-1. Scan a folder or import Takeout. Optionally run **Timeline**, resolve conflicts and choose a layout. Without recovery, output is flat. With recovery, the export uses all current Timeline paths, even when the table is filtered. Unresolved conflicts use the provisional date. The original bytes, including embedded tags, stay unchanged. By default, recovered dates affect only the folder layout and manifest. Enable **Set copy times** in step 4 to apply eligible dates to the exported files.
+1. Scan a folder or import Takeout. Optionally run **Timeline**, resolve conflicts and choose a layout. Without recovery, output is flat. With recovery, the export uses all current Timeline paths, even when the table is filtered. Unresolved conflicts use the provisional date. Default copies keep the source bytes and tags. By default, recovered dates affect only the folder layout and manifest. Enable **Set copy times** in step 4 to apply eligible dates to the exported files.
 2. In **Export**, select **Add account** for each destination. Choose an existing local folder outside your source folders. Double-click the label or **Free GB** to edit it. Use a short local alias and the available space in decimal GB (1 GB = 1,000,000,000 bytes). Leave headroom for provider overhead. Multiple accounts can share one staging directory.
 3. Review the full library. Uncheck files to leave them out. Hover over a row for the source and date status. **Skip exact copies** is available after duplicate analysis. It prefers a selected copy with a Takeout capture date. Groups with different dates, unresolved conflicts, ambiguous matches or an explicit undated choice require manual review. Changing the timeline resets automatic exclusions. Review the split again. Visual similarities and image-review flags never exclude files automatically. **Include all** resets exclusions.
-4. Optionally enable **Set copy times** after recovering dates. This sets only the modification time of newly exported files. Dated or manually reviewed instants with a known UTC offset qualify. Unresolved conflicts, estimates, dates without a time zone and undated items keep their export time. Check the eligible count and review exclusions before copying. Embedded metadata and original files stay unchanged. A cloud provider may use different dates on upload.
+4. Optionally enable **Set copy times** after recovering dates. This sets only the modification time of newly exported files. Dated or manually reviewed instants with a known UTC offset qualify. Unresolved conflicts, estimates, dates without a time zone and undated items keep their export time. Check the eligible count and review exclusions before copying. With **Fill missing dates** off, embedded metadata stays unchanged. Originals always stay unchanged. A cloud provider may use different dates on upload.
 5. Choose **Preview split**. Check the account assigned to each file and planned counts and sizes. Large files are placed first, aiming for similar capacity usage across accounts. Whole files stay together. If a split cannot be found, change quotas, add an account or exclude files. Preview changes do not write files.
 6. Choose **Export and verify** and review the destination paths in the confirmation. PhotoSweep checks local disk space, streams selected files and ZIP entries, then rereads each copy and compares its size and SHA-256 checksum. Unused accounts receive no folder. Hover over **Verified** in the account table for completed paths. Use **Verify last export** to recheck all folders from the last successful export during this session.
 7. Each nonempty account gets a new `PhotoSweep-…` directory. Upload only its **Media** subfolder. Keep the sibling `manifest.jsonl` locally if you want to recheck it. To recheck later, use **Verify folder** and choose the account directory containing the manifest. This works without the original library.

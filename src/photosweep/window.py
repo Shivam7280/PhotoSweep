@@ -90,7 +90,7 @@ class Window(QMainWindow):
         self.worker = None
         self.history = None
         self.has_scan = False
-        self.setWindowTitle("PhotoSweep 0.8.6")
+        self.setWindowTitle("PhotoSweep 1.0.0")
         self.resize(1080, 720)
         self.setMinimumSize(900, 625)
         self.setStyleSheet(STYLE)
@@ -461,7 +461,8 @@ class Window(QMainWindow):
         self.exports.setEnabled(False)
         self.timeline.run.setEnabled(timeline)
         if timeline:
-            self.worker = TimelineWorker(self.model.items)
+            self.worker = TimelineWorker(self.model.items, self.timeline.camera_zone())
+            self.timeline.camera.setEnabled(False)
             self.timeline.run.setText("Cancel recovery")
             self.review.run.setEnabled(False)
             self.images.run.setEnabled(False)
@@ -475,6 +476,8 @@ class Window(QMainWindow):
             self.images.run.setEnabled(False)
         self.next_step.setEnabled(False)
         self.review.mode.setEnabled(False)
+        job = "Recovering dates" if timeline else "Checking images" if images else "Finding duplicates"
+        self.headline.setText(job)
         self.choose.setText("Cancel analysis")
         self.browse.setText("Cancel analysis")
         self.run_import.setText("Cancel analysis")
@@ -486,6 +489,8 @@ class Window(QMainWindow):
         worker, self.worker = self.worker, None
         worker.deleteLater()
         self.exports.setEnabled(True)
+        self.headline.setText("Library ready")
+        self.timeline.camera.setEnabled(True)
         self.timeline.run.setText("Recover dates")
         self.review.run.setText("Analyze library")
         self.images.run.setText("Check images")

@@ -3,6 +3,7 @@
 import os
 import re
 import shutil
+import sys
 import subprocess
 import time
 from dataclasses import dataclass
@@ -25,6 +26,9 @@ class TextStats:
 
 
 def executable():
+    if getattr(sys, "frozen", False):
+        bundled = Path(sys.executable).parent / "ocr" / "tesseract.exe"
+        return str(bundled) if bundled.is_file() else None
     standard = Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Tesseract-OCR/tesseract.exe"
     return str(standard) if standard.is_file() else shutil.which("tesseract")
 
@@ -33,6 +37,9 @@ def recognize(binary, gray, check, timeout=15):
     check()
     payload = cv2.imencode(".png", gray)[1].tobytes()
     args = [binary, "stdin", "stdout", "-l", "eng", "--psm", "11", "tsv"]
+    if getattr(sys, "frozen", False):
+        args[-1:] = ["--tessdata-dir", str(Path(binary).parent / "tessdata"),
+                     "-c", "tessedit_create_tsv=1"]
     with subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, env={**os.environ, "OMP_THREAD_LIMIT": "1"},
                           creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as process:

@@ -3,6 +3,7 @@
 import json
 import os
 import shutil
+import sys
 import subprocess
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -18,6 +19,9 @@ VIDEO_KEYS = "creation_time,com.apple.quicktime.creationdate"
 
 
 def locate(name):
+    if getattr(sys, "frozen", False):
+        # Self-contained builds use the bundled Pillow and PyAV readers.
+        return None
     programs = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData/Local")) / "Programs"
     pattern = "ExifTool/exiftool.exe" if name == "exiftool" else "FFmpeg/*/bin/ffprobe.exe"
     for path in sorted(programs.glob(pattern), reverse=True):
@@ -92,6 +96,18 @@ def embedded(reader, item, tools, check, notes):
     if not binary:
         notes.append(f"{name} unavailable. Using {fallback}.")
     with reader.open(item) as stream:
+        # A video can have its movie header at the end. A short stdin pipe
+        # cannot seek there and needlessly fails on many phone recordings.
+        if not photo and item.size > HEADER_LIMIT:
+            try:
+                return method(stream, None, check), fallback
+            except Cancelled:
+                raise
+            except Exception:
+                if not binary:
+                    raise
+                stream.seek(0)
+                notes.append("Seekable video reader failed. Checking the initial header.")
         if binary:
             try:
                 fields = method(stream, binary, check)
@@ -100,7 +116,7 @@ def embedded(reader, item, tools, check, notes):
                     return fields, name
             except Cancelled:
                 raise
-            except (OSError, ValueError, IndexError, KeyError, TypeError):
+            except (OSError, TimeoutError, ValueError, IndexError, KeyError, TypeError):
                 notes.append(f"{name} could not read the header. Trying {fallback}.")
             stream.seek(0)
         check()

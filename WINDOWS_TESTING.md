@@ -1,5 +1,18 @@
 # Private Windows installer tests
 
+## 1.0.0 standalone edition
+
+Use the [standalone build and trial commands](RELEASE.md#standalone-windows-x64-candidate) on isolated test machines. Supply only approved private installers, checksums, test script and generated fixtures. A developer checkout, Python, OCR installation, package download or earlier private staging directory must not be needed at runtime.
+
+1. Use separate clean Windows 10 and 11 x64 images with standard local accounts. Record the OS build, SHA-256 from an independent trusted record and publisher status. Keep Defender, SmartScreen and UAC enabled. Keep personal files off test machines.
+2. Check setup while offline, Start menu launch, all eight pages, English OCR, local AI, photos and video. Follow [the generated rehearsal](MIGRATION.md) with copied sample archives. Verify the expected original and output hashes. Test a named camera zone near midnight.
+3. Verify the installed launcher and uninstaller signatures for signed trials. Remove via Windows Settings. Recheck shortcuts, registration and retained synthetic history. Reinstall and confirm the counts. Restore the clean snapshot before the next trial.
+4. Test the previous standalone build in place with the pinned 0.8.0 baseline. Also test side-by-side installation with a working legacy 0.8.6 Python edition using generated history. Confirm independent shortcuts and removal in either order. Keep the old runtime while the Python edition remains installed.
+5. Log every exit code and unexpected dialog privately. A standard-user trial on a development machine or Windows Server does not certify clean Windows. Repeat the matrix after signing.
+
+## Historical Python edition
+
+
 This is an engineering test kit for the PhotoSweep Python edition. Do not publish, email or attach it to an issue. Test only on a disposable account. The scripts perform real per-user installations, create shortcuts and uninstall the test application. Never run these trials where a real PhotoSweep installation or personal collection is present. Use only generated fixtures.
 
 ## What qualifies as a clean run

@@ -12,6 +12,7 @@
 !/NATIVE.md
 !/PERFORMANCE.md
 !/PROGRESS.md
+!/PRIVACY.md
 !/README.md
 !/RELEASE.md
 !/RELEASE_NOTES.md
@@ -49,6 +50,7 @@ local/
 !/tools/launcher.py
 !/tools/installer.iss
 !/tools/build.ps1
+!/tools/package_windows.py
 !/.github/
 !/.github/**/
 !/.github/workflows/windows.yml

@@ -1,5 +1,14 @@
 # Progress
 
+## 1.0.0 standalone candidate · private testing
+
+- Added IANA camera clocks for naive dates, single conversion of explicit instants, daylight-saving conflict checks and seekable large-video metadata reads. Improved document precision on synthetic textured and highly coloured scenes. Image review remains advisory.
+- Added optional capture tags on supported new JPEG and QuickTime-family copies. Verified independent ExifTool and FFprobe reads across midnight, identical decoded pixels and video frames, unchanged input hashes and timestamps, and correct calendar folders. Regression tests cover unchanged video packets, preserved EXIF and quota accounting.
+- All 150 tests passed locally without skips. Dependency checks passed. The eight-page source launch reopened synthetic 0.8.6 scan history unchanged. The public Windows workflow now requires at least 150 tests and English OCR.
+- Two generated Takeout accounts produced 10 matched items, two exact groups, one visual pair, a screenshot, a document and four quality flags. Eight byte-identical copies across two quotas passed manifest and date checks. Eliminated 3,197,629 of 7,745,989 bytes. This small fixture is a functional check, not an estimate for personal libraries.
+- The private unsigned x64 candidate includes Python, English Tesseract, zoneinfo, ONNX Runtime and media libraries. Local fresh installation and in-place upgrade from the standalone 0.8.0 baseline passed startup and removal checks with development paths removed. Synthetic databases, settings, preferences, ZIPs and a user-created file survived the upgrade and uninstallation. The Python 0.8.6 edition has a separate registration and is retained.
+- Public release is pending approval, a supervised two-account pilot, a Google timeline check, native dependency clearance, production signing and clean Windows 10 and 11 x64 trials. No personal inputs or installer binaries are part of the source package.
+
 ## Phase 26 - Private 0.8.6 installer and migration rehearsal
 
 The private setup now accepts registered 0.8.5 Python installations at their existing location. It checks 32 owned files against the verified Phase 24 build. Missing, changed or linked files stop the upgrade. The 0.8.2 path still refuses to replace an unrelated migration guide. These changes follow the public source tag. The public release remains source-only.

@@ -29,4 +29,5 @@ pywin32-ctypes==0.2.3
 scipy==1.18.1
 setuptools==84.2.1
 shiboken6==6.12.1
+tzdata==2026.6
 wheel==0.48.0

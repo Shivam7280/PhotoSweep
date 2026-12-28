@@ -33,7 +33,26 @@ def smoke():
     app.setStyle("Fusion")
     with TemporaryDirectory(prefix="PhotoSweep-test-") as tmp:
         root = Path(tmp)
+        history = History(root / "test.sqlite")
+        history.record((4, 1, 2048), 0)
         window = Window(root / "test.sqlite")
+        if window.history.recent()[0][1:] != (4, 1, 2048, 0):
+            raise RuntimeError("Existing history unavailable")
+        if getattr(sys, "frozen", False):
+            from zoneinfo import ZoneInfo
+            from photosweep.features import executable, recognize
+            from photosweep.timeline import localize
+            from datetime import datetime, timedelta
+            if localize(datetime(2024, 1, 1), ZoneInfo("Asia/Kolkata")).utcoffset() != timedelta(hours=5, minutes=30):
+                raise RuntimeError("Time zone data missing")
+            if window.pages.count() != 8 or not executable():
+                raise RuntimeError("Incomplete desktop")
+            from PIL import ImageDraw, ImageFont
+            page = Image.new("L", (900, 250), 255)
+            ImageDraw.Draw(page).text((10, 45), "Invoice payment total amount", fill=0,
+                                      font=ImageFont.load_default(size=45))
+            if recognize(executable(), np.asarray(page), lambda: None).document < 2:
+                raise RuntimeError("English OCR failed")
         window.show()
         app.processEvents()
         if not window.isVisible() or not av.library_versions:

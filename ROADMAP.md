@@ -1,5 +1,11 @@
 # Roadmap
 
+## 1.0.0 release decision
+
+The private standalone candidate adds a camera time zone, stricter document evidence, opt-in date embedding and an offline runtime. Remaining acceptance work covers two authorized real Takeout copies, a supervised Google Photos timeline check, native distribution clearance, trusted signing, clean consumer Windows tests and explicit publication approval. No optional cloud integration is required.
+
+## Delivery history
+
 1. **Local inventory — implemented.** Scan a folder tree, inspect counts, browse files and review local summaries.
 2. **Takeout import — implemented for folders and ZIP files.** Combine multiple exports, associate JSON sidecars, retain provenance and report missing or ambiguous matches.
 3. **Duplicate review — implemented.** Size, SHA-256 and byte comparison verify exact groups. Pillow, ImageHash and PyAV with FFmpeg identify similar photos and sampled video pairs for manual review.

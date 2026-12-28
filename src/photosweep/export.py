@@ -13,6 +13,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from uuid import uuid4
 
+from .capture import JPEG, JPEG_ALLOWANCE, MOVIE, embedded_matches, patches
 from .content import BLOCK, Reader, digest, regular
 from .scanner import KINDS, Media, linked
 from .timeline import safe_name
@@ -32,6 +33,12 @@ class File:
     date: str
     status: str
     modified_ns: int | None = None
+    embed: datetime | None = None
+
+    @property
+    def reserved(self):
+        extra = JPEG_ALLOWANCE if self.embed and Path(self.relative).suffix.lower() in JPEG else 0
+        return self.item.size + extra
 
 
 @dataclass(frozen=True)
@@ -42,7 +49,7 @@ class Batch:
 
     @property
     def size(self):
-        return sum(f.item.size for f in self.files)
+        return sum(f.reserved for f in self.files)
 
 
 def capture_ns(row):
@@ -86,12 +93,14 @@ def redundant_copies(groups, excluded, entries):
     return skip, held
 
 
-def collection(items, entries, utc=False, *, restore_times=False):
+def collection(items, entries, utc=False, *, restore_times=False, embed_dates=False):
     """Snapshot the Timeline choices. Without recovery, use a flat collection."""
     if entries:
         return [File(row.item, row.destination,
-                     row.selected.display(utc) if row.selected else "", row.status,
-                     capture_ns(row) if restore_times else None)
+                     row.displayed(utc).display() if row.selected else "", row.status,
+                     capture_ns(row) if restore_times else None,
+                     row.displayed(utc).date if (embed_dates and capture_ns(row) is not None
+                     and Path(row.destination).suffix.lower() in JPEG | MOVIE) else None)
                 for row in sorted(entries, key=lambda r: (r.destination, r.item.path))]
     files = []
     used = set()
@@ -124,15 +133,15 @@ def distribute(files, accounts):
         raise ValueError("Each account needs a label and a positive available capacity.")
     if len({key(a.label.strip()) for a in accounts}) != len(accounts):
         raise ValueError("Choose distinct account labels.")
-    if sum(f.item.size for f in files) > sum(a.capacity for a in accounts):
+    if sum(f.reserved for f in files) > sum(a.capacity for a in accounts):
         raise ValueError("Total capacity is too small. Add space or exclude files.")
     # Try balanced placement first. Best-fit can resolve some fragmented allocations.
-    ordered = sorted(files, key=lambda f: -f.item.size)
+    ordered = sorted(files, key=lambda f: -f.reserved)
     for balanced in (True, False):
         left = [a.capacity for a in accounts]
         groups = [[] for _ in accounts]
         for f in ordered:
-            options = [i for i, remaining in enumerate(left) if remaining >= f.item.size]
+            options = [i for i, remaining in enumerate(left) if remaining >= f.reserved]
             if not options:
                 break
             if balanced:
@@ -141,7 +150,7 @@ def distribute(files, accounts):
             else:
                 index = min(options, key=lambda i: left[i])
             groups[index].append(f)
-            left[index] -= f.item.size
+            left[index] -= f.reserved
         else:
             token = uuid4().hex[:10]
             return tuple(Batch(a, a.folder / f"PhotoSweep-{token}-{i+1:02}-{safe_name(a.label)[:32]}",
@@ -241,26 +250,54 @@ def set_copy_time(output, ns):
         os.utime(fd, ns=(os.fstat(fd).st_atime_ns, ns))
 
 
-def copy_file(reader, item, target, check, *, modified_ns=None):
+def copy_file(reader, item, target, check, *, modified_ns=None, embed=None, audit=None):
     expected = hashlib.sha256()
+    original = hashlib.sha256()
     count = 0
+
+    def emit(data):
+        expected.update(data)
+        output.write(data)
+
     with reader.open(item) as stream, target.open("xb") as output:
-        while True:
-            check()
-            block = stream.read(BLOCK)
-            if not block:
-                break
-            count += len(block)
-            if count > item.size:
-                raise ValueError("Source size changed.")
-            expected.update(block)
-            output.write(block)
-        if count != item.size:
-            raise ValueError("Short source read.")
+        changes = patches(stream, item, embed, check) if embed else []
+        # The same streaming copy path handles ordinary files, JPEG insertions
+        # and fixed-width movie fields. No source path is ever opened for writing.
+        for offset, skip, replacement in [*changes, (item.size, 0, b"")]:
+            if not count <= offset <= item.size - skip:
+                raise ValueError("Invalid capture field")
+            while count < offset:
+                check()
+                block = stream.read(min(BLOCK, offset - count))
+                if not block:
+                    raise ValueError("Short source read.")
+                count += len(block)
+                original.update(block)
+                emit(block)
+            if skip:
+                field = stream.read(skip)
+                if field != bytes(skip):
+                    raise ValueError("Source metadata changed.")
+                original.update(field)
+                count += skip
+            emit(replacement)
+        if stream.read(1):
+            raise ValueError("Source size changed.")
         output.flush()
         os.fsync(output.fileno())
         if modified_ns is not None:
             set_copy_time(output, modified_ns)
+    if embed:
+        regular(target)
+        try:
+            matches = embedded_matches(target, embed, check)
+        except (ValueError, OSError):
+            matches = False
+        if changes and not matches:
+            raise ValueError("New capture metadata failed independent verification.")
+        if audit is not None:
+            audit["capture"] = "added" if changes else "present" if matches else "unchanged-unverified"
+            audit["source_sha256"] = original.hexdigest()
     return expected.hexdigest()
 
 
@@ -316,6 +353,10 @@ def verify(root, check, progress, expected=None):
                 if type(ns) is not int or regular(path).st_mtime_ns != ns:
                     raise ValueError(f"Modification time mismatch · {relative}")
             item = Media(str(path), KINDS[path.suffix.lower()], record["bytes"])
+            if record.get("capture") in ("added", "present"):
+                date = datetime.fromisoformat(record["date"])
+                if not date.tzinfo or not embedded_matches(path, date, check):
+                    raise ValueError(f"Embedded capture mismatch · {relative}")
             if digest(reader, item, check).hex() != record["sha256"]:
                 raise ValueError(f"Checksum mismatch · {relative}")
     if len(seen) != count or (expected is not None and len(expected) != count):
@@ -343,8 +384,10 @@ def export(batches, sources, check, progress):
                     check()
                     progress(f"Copying {number:,} of {count:,} · {batch.account.label}")
                     target = destination(stage, f.relative)
-                    checksum = copy_file(reader, f.item, target, check, modified_ns=f.modified_ns)
-                    record = {"path": f.relative, "bytes": f.item.size, "sha256": checksum,
+                    audit = {}
+                    checksum = copy_file(reader, f.item, target, check, modified_ns=f.modified_ns,
+                                         embed=f.embed, audit=audit)
+                    record = {"path": f.relative, "bytes": regular(target).st_size, "sha256": checksum, **audit,
                               "date": f.date, "status": f.status}
                     if f.modified_ns is not None:
                         record["modified_ns"] = f.modified_ns

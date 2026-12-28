@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.0 · Private candidate
+
+- Interpret local filenames and offset-free dates in a selected IANA zone. Keep explicit offsets and UTC instants intact. Report ambiguous daylight-saving times.
+- Use seekable reads for large video headers and reduce document suggestions on text-like noise in personal photos.
+- Add optional missing-date repair and independent verification for eligible JPEG and QuickTime-family copies. Keep default exports byte-identical.
+- Package a self-contained private Windows x64 build with English OCR and the time-zone database. Public release remains on hold.
+
 ## Unreleased · Private 0.8.6 installer
 
 - Support in-place upgrades from the verified 0.8.5 Python edition with an external or inherited runtime. Check all 32 owned files before writing.

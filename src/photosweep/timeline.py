@@ -5,6 +5,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from .content import Reader
 from .metadata import embedded, locate
@@ -38,6 +39,18 @@ class Entry:
     conflict: bool = False
     choice: int | None = None
     destination: str = ""
+    camera_zone: ZoneInfo | None = None
+    confirmed_creation: bool = False
+
+    def displayed(self, utc=False):
+        """One presentation conversion, never applied to the source evidence."""
+        selected = self.selected
+        if not selected or selected.day_only or not selected.date.tzinfo:
+            return selected
+        zone = UTC if utc else self.camera_zone
+        if zone is None:
+            return selected
+        return Evidence(selected.source, selected.date.astimezone(zone))
 
     @property
     def selected(self):
@@ -53,6 +66,8 @@ class Entry:
             return "Conflict"
         if not self.selected:
             return "Undated"
+        if self.confirmed_creation:
+            return "Dated"
         if self.selected.source == "Filename" or self.selected.source.endswith((" digitized", " creation")):
             return "Estimated"
         return "Dated"
@@ -91,8 +106,24 @@ def filename_date(name):
     return None
 
 
-def reconcile(item, fields, tool, notes):
-    entry = Entry(item, notes=notes)
+def localize(date, zone):
+    """Return a fixed offset only if this wall time has exactly one UTC instant."""
+    if date.tzinfo or zone is None:
+        return date
+    offsets = set()
+    for fold in (0, 1):
+        candidate = date.replace(tzinfo=zone, fold=fold)
+        round_trip = candidate.astimezone(UTC).astimezone(zone)
+        if round_trip.replace(tzinfo=None) == date:
+            offsets.add(candidate.utcoffset())
+    if len(offsets) != 1:
+        return None
+    from datetime import timezone
+    return date.replace(tzinfo=timezone(offsets.pop()))
+
+
+def reconcile(item, fields, tool, notes, camera_zone=None):
+    entry = Entry(item, notes=notes, camera_zone=camera_zone)
 
     def add(source, raw, offset=None):
         if not raw:
@@ -128,21 +159,41 @@ def reconcile(item, fields, tool, notes):
         entry.evidence.append(guess)
     if not entry.evidence:
         notes.append("No usable capture date found.")
-    else:
-        first = entry.evidence[0]
-        for other in entry.evidence[1:]:
-            if other.day_only:
-                different = first.date.date() != other.date.date()
-            elif bool(first.date.tzinfo) != bool(other.date.tzinfo):
-                different = first.date.replace(tzinfo=None) != other.date.replace(tzinfo=None)
-                notes.append("Missing offset prevents an absolute time comparison.")
+        return entry
+    if camera_zone:
+        for i, evidence in enumerate(entry.evidence):
+            if evidence.date.tzinfo or evidence.day_only:
+                continue
+            local = localize(evidence.date, camera_zone)
+            if local is None:
+                entry.conflict = True
+                notes.append(f"{evidence.source} · ambiguous or nonexistent time in {camera_zone.key}.")
             else:
-                different = abs((first.date - other.date).total_seconds()) > 2
-            entry.conflict |= different
+                entry.evidence[i] = Evidence(evidence.source, local)
+                notes.append(f"{evidence.source} · assumed {camera_zone.key}.")
+    first = entry.evidence[0]
+    for other in entry.evidence[1:]:
+        if other.day_only:
+            different = entry.displayed().date.date() != other.date.date()
+        elif bool(first.date.tzinfo) != bool(other.date.tzinfo):
+            different = first.date.replace(tzinfo=None) != other.date.replace(tzinfo=None)
+            notes.append("Missing offset prevents an absolute time comparison.")
+        else:
+            delta = abs((first.date - other.date).total_seconds())
+            # A phone may name a video at recording start and finalize it later.
+            # Small filename drift is advisory only after both offsets are known.
+            filename = other.source == "Filename" and bool(first.date.tzinfo)
+            different = delta > (120 if filename else 2)
+            if filename and not different:
+                if delta > 2:
+                    notes.append(f"Filename differs by {delta:.0f} seconds. Using metadata.")
+                if first.source.endswith(" creation"):
+                    entry.confirmed_creation = True
+        entry.conflict |= different
     return entry
 
 
-def recover(items, cancelled, progress):
+def recover(items, cancelled, progress, camera_zone=None):
     def check():
         if cancelled():
             raise Cancelled
@@ -162,7 +213,7 @@ def recover(items, cancelled, progress):
             except Exception as exc:
                 notes.append(f"Embedded metadata unavailable ({type(exc).__name__}).")
                 fields, tool = ({} if item.kind == "Photo" else []), ""
-            results.append(reconcile(item, fields, tool, notes))
+            results.append(reconcile(item, fields, tool, notes, camera_zone))
     check()
     return results
 
@@ -177,22 +228,18 @@ def safe_name(path):
 def plan(entries, layout=0, utc=False):
     """Resolve collisions over the entire preview before applying display filters."""
     def sort_key(row):
-        choice = row.selected
+        choice = row.displayed(utc)
         date = choice.date if choice else datetime.max
-        if utc and date.tzinfo:
-            date = date.astimezone(UTC)
         return not choice, date.replace(tzinfo=None), row.item.path, row.item.zip_offset or 0
 
     ordered = sorted(entries, key=sort_key)
     used = set()
     counters = {}
     for row in ordered:
-        choice = row.selected
+        choice = row.displayed(utc)
         folder = "Undated"
         if choice:
             date = choice.date
-            if utc and date.tzinfo:
-                date = date.astimezone(UTC)
             folder = date.strftime(LAYOUTS[layout])
         name = Path(safe_name(row.item.path))
         stem, ext = name.stem[:100], name.suffix

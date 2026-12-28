@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "photosweep"
-version = "0.8.6"
+version = "1.0.0"
 description = "Offline photo review, Takeout recovery and verified local exports"
 license = "GPL-3.0-only"
 license-files = ["LICENSE"]
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
-dependencies = ["PySide6>=6.7", "Pillow>=10", "ImageHash>=4.3", "av>=19.1", "numpy>=1.26", "opencv-python-headless>=4.10", "onnxruntime>=1.18"]
+dependencies = ["tzdata>=2025.2", "PySide6>=6.7", "Pillow>=10", "ImageHash>=4.3", "av>=19.1", "numpy>=1.26", "opencv-python-headless>=4.10", "onnxruntime>=1.18"]
 
 [project.optional-dependencies]
 analysis = ["onnx>=1.17"]

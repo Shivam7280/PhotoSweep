@@ -87,6 +87,7 @@ def test_online_payload(monkeypatch):
                  for name in entries if name not in online.SETUP_ONLY}
     assert "MIGRATION.md" in installed
     installed.remove("MIGRATION.md")
+    installed.remove("photosweep/capture.py")
     assert installed - previous == {"notices/Inno-Setup.txt"}
     baseline = (ROOT / "tools/upgrade-081.txt").read_text("ascii").splitlines()
     assert {line.split("  ")[1] for line in baseline} == installed
@@ -391,13 +392,15 @@ def test_release_version_consistency():
     version = tomllib.loads((ROOT / "pyproject.toml").read_text("utf-8"))["project"]["version"]
     for filename, marker in (
         ("src/photosweep/window.py", f'setWindowTitle("PhotoSweep {version}")'),
+        ("tools/installer.iss", f'#define AppVersion "{version}"'),
+        ("tools/test-installer.ps1", f'$candidate = "{version}"'),
         ("tools/test-online.ps1", f"$version = '{version}'"),
         ("tools/build.ps1", f"PhotoSweep-{version}-Windows-x64-Setup.exe"),
         ("tools/fetch_validation.py", f"PhotoSweep-{version}-Windows-x64-Python.exe"),
         ("tools/scan_installer.py", f"PhotoSweep-{version}-Windows-x64-Python.exe"),
         ("README.md", f"PhotoSweep-{version}-source.zip"),
-        ("README.md", f"/releases/tag/v{version}"),
-        ("RELEASE_NOTES.md", f"/blob/v{version}/README.md#optional-tools"),
+        ("README.md", f"**{version} candidate"),
+        ("RELEASE_NOTES.md", "README.md#optional-tools"),
         ("RELEASE_NOTES.md", f"# PhotoSweep v{version}"),
         ("RELEASE_NOTES.md", f"PhotoSweep-{version}-source.zip.sha256"),
         ("RELEASE.md", f"# PhotoSweep {version}"),
@@ -429,7 +432,7 @@ def test_public_release_excludes_private_inputs(monkeypatch):
     workflow = (ROOT / ".github/workflows/windows.yml").read_text("utf-8")
     assert "contents: read" in workflow and "python tools/source_release.py" in workflow
     assert "'eng' -notin $langs" in workflow and "Tesseract checksum mismatch" in workflow
-    assert "$count -lt 137" in workflow and "SelectNodes('//skipped')" in workflow
+    assert "$count -lt 150" in workflow and "SelectNodes('//skipped')" in workflow
     for marker in ("contents: write", "upload-artifact", "fetch_validation", "hosted_validation", "GH_TOKEN"):
         assert marker not in workflow
 

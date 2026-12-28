@@ -93,6 +93,8 @@ class ImageReview(QWidget):
         for number, noun in ((counts["Screenshot"], "screenshot"), (counts["Document"], "document"),
                              (counts["Quality"], "quality flag"), (len(report.issues), "issue")):
             totals.append(f"{number:,} {noun}" + ("" if number == 1 else "s"))
+        if report.issues:
+            totals.append("Select Read issues below for details")
         self.summary.setText(" · ".join(totals + report.warnings))
         self.category.setCurrentText("Read issues" if report.issues and not report.findings
                                      else "All suggestions")

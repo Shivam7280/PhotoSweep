@@ -51,7 +51,15 @@ def predict(session, rgb, size, name, text):
     if text is not None:
         scores = session.run(["classes"], {"features": values[None, :]})[0][0]
         label = int(scores.argmax())
-        if label and scores[label] >= 0.70 and (text.words >= 3 or values[label - 1]):
+        # Dense texture (crowds, confetti) produces plausible OCR noise.
+        # Require a light, low-colour page or specific document evidence.
+        _, page, _, _, _, light, dark, colour, flat = values[:9]
+        paper = light >= 0.38 and dark <= 0.35 and colour <= 0.28
+        document = (text.words >= 5 and paper and (text.document >= 1 or text.words >= 20)
+                    or text.words >= 5 and text.document >= 3 and colour < 0.38
+                    or page and text.words >= 3 and (paper or text.document >= 2))
+        screen = text.ui >= 2 or bool(values[0]) or (text.ui and flat >= 0.68 and text.words >= 5)
+        if label and scores[label] >= 0.70 and (screen if label == 1 else document):
             categories.append(CATEGORIES[label - 1])
             reasons.append(f"{categories[0]} · model score {scores[label]:.0%}")
         reasons.append(f"OCR · Words {text.words} · Interface terms {text.ui} · "

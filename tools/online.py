@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 
 from source_release import ROOT, VERSION, validate
 
-MODULES = """__init__ __main__ analysis content detection export export_view features history
+MODULES = """__init__ __main__ analysis capture content detection export export_view features history
 image_review library metadata review scanner takeout theme timeline timeline_view window""".split()
 RUNTIME = """av flatbuffers imagehash numpy onnxruntime opencv-python-headless packaging
 pillow protobuf pyside6-essentials pywavelets scipy shiboken6""".split()
@@ -214,9 +214,7 @@ if __name__ == "__main__":
             signing_options(tool, cert, url)
             print("Local signer preflight passed. No executable was signed.")
         else:
-            if args.compiler is None:
-                parser.error("Provide the Inno compiler path")
-            build(args.compiler.resolve(strict=True), sign_tool=tool, certificate=cert, timestamp=url)
+            parser.error("The Python installer is retired. Use tools/build.ps1 for the standalone edition.")
     except (OSError, ValueError) as error:
         parser.error(str(error))
     except subprocess.CalledProcessError:

@@ -11,7 +11,7 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 BASELINE = "dist/private/PhotoSweep-0.8.0-Windows-x64-Online.exe"
 PREVIOUS = "dist/private/PhotoSweep-0.8.5-Windows-x64-Python.exe"
-CANDIDATE = "dist/private/PhotoSweep-0.8.6-Windows-x64-Python.exe"
+CANDIDATE = "dist/private/PhotoSweep-1.0.0-Windows-x64-Python.exe"
 INVENTORY = "build/online/inventory.json"
 PINS = {
     BASELINE: "3c02f1ec855aa5a29b7495d6115aafd1d2bcf6b516c5abae5d57a2d6b072990f",

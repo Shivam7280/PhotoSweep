@@ -6,6 +6,6 @@ The proposed author, reviewer of outside changes and release approver is [Shivam
 
 PhotoSweep processes files locally. It does not send personal media or scan results to a service. Users choose their sources and destinations. A cloud sync client may upload exports placed in a synced directory according to its own settings. Separately installing Python packages can contact the package host. No user library is used for release tests.
 
-The private Windows setup creates a per-user installation, Start menu shortcut and uninstall registration. Close PhotoSweep, then remove **PhotoSweep (Python)** from Windows Settings under Apps. Separately managed Python environments, user exports and history can remain. Do not delete original media as part of removal.
+The private Windows setup creates a per-user installation, Start menu shortcut and uninstall registration. Close PhotoSweep, then remove **PhotoSweep** from Windows Settings under Apps. The earlier **PhotoSweep (Python)** edition has its own entry. Separately managed Python environments, user exports and history can remain. Do not delete original media as part of removal.
 
 Report suspicious distributions through the [security reporting procedure](SECURITY.md).
