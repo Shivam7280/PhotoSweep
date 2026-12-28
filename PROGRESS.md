@@ -1,5 +1,13 @@
 # Progress
 
+## Phase 26 - Private 0.8.6 installer and migration rehearsal
+
+The private setup now accepts registered 0.8.5 Python installations at their existing location. It checks 32 owned files against the verified Phase 24 build. Missing, changed or linked files stop the upgrade. The 0.8.2 path still refuses to replace an unrelated migration guide. These changes follow the public source tag. The public release remains source-only.
+
+Windows CI now requires at least 137 tests with no skips. The [local upgrade procedure](WINDOWS_TESTING.md#in-place-upgrades-from-081-through-085) covers both external and inherited Python runtimes. Keep installer trials, generated account libraries, private migration copies and exports in separate local folders outside Git and sync services. Production signing and clean Windows 10 and 11 x64 testing remain pending.
+
+All 137 tests passed without skips and pip reported no dependency conflicts. Five [private installer trials](RELEASE.md#phase-26-private-086-candidate) produced 82 expected process results on the development PC. Each of the four upgrade trials preserved all five synthetic profile files through removal. The final per-user installation passed the Start menu launch check and a separate automated eight-page rehearsal with temporary history. Both generated archives stayed unchanged. Personal libraries have not been tested.
+
 ## Phase 25 - 0.8.6 source-only pre-release
 
 The source package includes the Phase 24 setup changes, the pinned 0.8.4 file list and regression tests for both upgrade layouts. Windows CI now requires at least 126 tests and rejects any skip. The [publication checklist](RELEASE.md#github-publication-gate) requires green runs on the branch and tag plus a byte comparison of the source ZIP with the reviewed commit.

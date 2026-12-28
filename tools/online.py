@@ -39,7 +39,7 @@ def check_lock(text):
 
 SETUP_ONLY = (
     "tools/preflight.py", "tools/upgrade-080.txt", "tools/upgrade-081.txt",
-    "tools/upgrade-082.txt", "tools/upgrade-083.txt", "tools/upgrade-084.txt",
+    "tools/upgrade-082.txt", "tools/upgrade-083.txt", "tools/upgrade-084.txt", "tools/upgrade-085.txt",
 )
 
 

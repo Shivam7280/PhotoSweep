@@ -12,7 +12,7 @@ from zipfile import ZipFile
 REPO = os.environ.get("VALIDATION_REPOSITORY", "")
 KIT = os.environ.get("KIT_SHA256", "")
 BASELINE = "dist/private/PhotoSweep-0.8.0-Windows-x64-Online.exe"
-PREVIOUS = "dist/private/PhotoSweep-0.8.4-Windows-x64-Python.exe"
+PREVIOUS = "dist/private/PhotoSweep-0.8.5-Windows-x64-Python.exe"
 CANDIDATE = "dist/private/PhotoSweep-0.8.6-Windows-x64-Python.exe"
 INDEX = "build/online/inventory.json"
 PINS = {

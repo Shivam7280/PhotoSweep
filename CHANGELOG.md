@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased · Private 0.8.6 installer
+
+- Support in-place upgrades from the verified 0.8.5 Python edition with an external or inherited runtime. Check all 32 owned files before writing.
+- Exercise data preservation with synthetic databases, preferences and Takeout archives on upgrades from 0.8.5 and 0.8.2. Keep the public v0.8.6 release source-only.
+
 ## 0.8.6 · Source-only pre-release
 
 - Extend the private setup recipe to upgrade the verified 0.8.4 Python edition in place with either an external or inherited runtime.

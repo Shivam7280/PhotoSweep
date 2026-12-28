@@ -69,6 +69,7 @@ local/
 !/tools/upgrade-082.txt
 !/tools/upgrade-083.txt
 !/tools/upgrade-084.txt
+!/tools/upgrade-085.txt
 !/tools/trial_data.py
 !/tools/pilot.py
 !/MIGRATION.md

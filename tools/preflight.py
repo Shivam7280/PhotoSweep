@@ -9,6 +9,7 @@ import sys
 # All manifests are embedded setup inputs. Refuse an empty, truncated or
 # substituted file before any of its paths are used to check an installation.
 BASELINES = {
+    "0.8.5": ("upgrade-085.txt", "e03d270b023ed306f59c445041f0243494a7b788a0b3df638ead49f53a49c6bd"),
     "0.8.4": ("upgrade-084.txt", "1b159051d5db5854216ad4446984d12b2a542eecf579b29972ea03756b06d675"),
     "0.8.3": ("upgrade-083.txt", "a19bfd548f783a2cac19823855f4be169d363a419ff6beab187b32977833ab86"),
     "0.8.0": ("upgrade-080.txt", "76a357d7a6ae6e861b14495fc048050a30155b9e05f7dfe0505367dc47bb041a"),
@@ -64,7 +65,7 @@ def check_upgrade(root, manifest, *, version="0.8.0", installed_runtime=True):
     check_payload(root, manifest)
     # From 0.8.4 the guide belongs to the pinned payload and must match it.
     # Earlier setups never owned the path, so any existing guide is user data.
-    if version == "0.8.4":
+    if version in {"0.8.4", "0.8.5"}:
         if not any(line.endswith("  MIGRATION.md") for line in manifest.splitlines()):
             raise ValueError("Missing migration guide entry")
     else:

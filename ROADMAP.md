@@ -45,4 +45,6 @@
 
 25. **0.8.6 source-only pre-release.** Include the 0.8.4 upgrade checks and require all 126 tests on the release commit and tag. Publish only the reviewed source ZIP and checksum.
 
+26. **Private 0.8.6 migration rehearsal.** Check fresh setup and in-place upgrades from 0.8.5 and 0.8.2. Verify data preservation, prepare a dedicated local runtime and rehearse with two synthetic accounts before any personal trial.
+
 Follow the [release checklist](RELEASE.md) for a source-only release. Keep installers private until the binary gate is complete.

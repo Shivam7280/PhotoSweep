@@ -56,3 +56,21 @@ From a clean checkout with Python 3.12 and the release extra installed, run the 
 ```
 
 The script uses its own temporary tree and accepts no media path. Allow time for filesystem cleanup after the measurements print.
+
+## Phase 26 installed rehearsal
+
+The private 0.8.6 Python installation used a dedicated 64-bit Python 3.12 environment. An offscreen desktop run exercised all eight pages against two generated archives. A separate timed engine run used the installed modules with the same ten-item scenario and the test monitor. It matched ten sidecars and found two cross-account duplicate groups, one similar pair, one screenshot, one document and four quality flags.
+
+| Stage | Seconds |
+| --- | ---: |
+| Takeout import | 0.10 |
+| Duplicate analysis | 5.07 |
+| Image review with English OCR | 10.92 |
+| Date recovery | 14.29 |
+| Allocation | <0.01 |
+| Export and verification | 0.80 |
+| Recheck | 0.21 |
+
+The measured stages took 31.40 seconds in total. Sampled peak memory across the process tree was about 182 MiB. Excluding two exact copies reduced exported media from 7,745,989 to 4,548,360 bytes. Both destinations passed verification. The eight copied files retained their bytes, six month folders matched the recovered dates and all eight modification times matched. Both JPEGs retained their original EXIF data. The source archives kept their hashes and modification times.
+
+This small synthetic sample intentionally includes duplicates. It cannot predict a personal library's runtime, savings or date display after re-upload.

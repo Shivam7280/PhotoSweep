@@ -38,6 +38,7 @@ Source: "upgrade-081.txt"; Flags: dontcopy
 Source: "upgrade-082.txt"; Flags: dontcopy
 Source: "upgrade-083.txt"; Flags: dontcopy
 Source: "upgrade-084.txt"; Flags: dontcopy
+Source: "upgrade-085.txt"; Flags: dontcopy
 #include "..\build\online\payload.iss"
 
 [Icons]
@@ -72,16 +73,16 @@ begin
   if RegKeyExists(HKCU, UninstallKey) then begin
     Result := RegQueryStringValue(HKCU, UninstallKey, 'DisplayVersion', PreviousVersion) and
       ((PreviousVersion = '0.8.0') or (PreviousVersion = '0.8.1') or (PreviousVersion = '0.8.2') or
-       (PreviousVersion = '0.8.3') or (PreviousVersion = '0.8.4')) and
+       (PreviousVersion = '0.8.3') or (PreviousVersion = '0.8.4') or (PreviousVersion = '0.8.5')) and
       RegQueryStringValue(HKCU, UninstallKey, 'InstallLocation', Previous) and
       (Previous <> '') and DirExists(Previous);
     if not Result then begin
-      SuppressibleMsgBox('Only registered PhotoSweep Python 0.8.0, 0.8.1, 0.8.2, 0.8.3 and 0.8.4 installations can be upgraded.',
+      SuppressibleMsgBox('Only registered PhotoSweep Python 0.8.0, 0.8.1, 0.8.2, 0.8.3, 0.8.4 and 0.8.5 installations can be upgraded.',
         mbError, MB_OK, IDOK);
       exit;
     end;
     Previous := RemoveBackslashUnlessRoot(Previous);
-    { 0.8.1, 0.8.2, 0.8.3 and 0.8.4 can inherit a runtime from 0.8.0. Preflight verifies the legacy files
+    { 0.8.1, 0.8.2, 0.8.3, 0.8.4 and 0.8.5 can inherit a runtime from 0.8.0. Preflight verifies the legacy files
       before using the directory. Never run an interpreter from a shortcut. }
     UseInstalledRuntime := (PreviousVersion = '0.8.0') or DirExists(Previous + '\runtime');
     if not UseInstalledRuntime then exit;
@@ -139,6 +140,7 @@ begin
     ExtractTemporaryFile('upgrade-082.txt');
     ExtractTemporaryFile('upgrade-083.txt');
     ExtractTemporaryFile('upgrade-084.txt');
+    ExtractTemporaryFile('upgrade-085.txt');
     ChecksExtracted := True;
   end;
   Result := 'Check Python 3.12 x64 and the required packages. Setup has not changed the app.';

@@ -1,14 +1,15 @@
 # Real per-user installations. Use only with an isolated test account.
-param([ValidateSet('Fresh','Upgrade','Upgrade081','Chain081','Upgrade082','Chain082','Upgrade083','Chain083','Upgrade084','Chain084')][string]$Mode='Fresh',
+param([ValidateSet('Fresh','Upgrade','Upgrade081','Chain081','Upgrade082','Chain082','Upgrade083','Chain083','Upgrade084','Chain084','Upgrade085','Chain085')][string]$Mode='Fresh',
       [string]$RuntimePython,
       [string]$EmptyPython,
       [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$PreviousSHA256,
       [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Baseline082SHA256,
       [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Baseline083SHA256,
       [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Baseline084SHA256,
+      [ValidatePattern('^[a-fA-F0-9]{64}$')][string]$Baseline085SHA256,
       [string]$SignTool,
       [ValidatePattern('^[0-9a-fA-F]{40}$')][string]$ExpectedThumbprint,
-      [ValidatePattern('^PhotoSweep-Phase24-[0-9a-f]{10}$')][string]$ResumeBaseline)
+      [ValidatePattern('^PhotoSweep-Phase26-[0-9a-f]{10}$')][string]$ResumeBaseline)
 $ErrorActionPreference = 'Stop'
 $legacy = $Mode -eq 'Upgrade' -or $Mode -like 'Chain*'
 $prior = '0.8.0'
@@ -17,6 +18,7 @@ $baselines = [ordered]@{
     '0.8.2' = $Baseline082SHA256
     '0.8.3' = $Baseline083SHA256
     '0.8.4' = $Baseline084SHA256
+    '0.8.5' = $Baseline085SHA256
 }
 foreach ($release in $baselines.Keys) {
     $code = $release.Replace('.','')
@@ -27,9 +29,10 @@ foreach ($release in $baselines.Keys) {
     if ($selected) { $prior = $release }
 }
 $intermediate = $baselines.Contains($prior)
-$hasProfile = $prior -in '0.8.2','0.8.3','0.8.4'
+$hasProfile = $prior -in '0.8.2','0.8.3','0.8.4','0.8.5'
+$ownsGuide = $prior -in '0.8.4','0.8.5'
 $setupOnly = @('tools/preflight.py','tools/upgrade-080.txt','tools/upgrade-081.txt',
-               'tools/upgrade-082.txt','tools/upgrade-083.txt','tools/upgrade-084.txt')
+               'tools/upgrade-082.txt','tools/upgrade-083.txt','tools/upgrade-084.txt','tools/upgrade-085.txt')
 if ($legacy -and ($RuntimePython -or $EmptyPython)) { throw 'Legacy upgrades use the registered interpreter' }
 $base = Split-Path $PSScriptRoot -Parent
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{C4B9D929-B060-4DA0-A329-CC950EF0274A}_is1'
@@ -53,7 +56,7 @@ function Confirm-Executable([string]$Path) {
     }
 }
 Confirm-Executable $file
-$label = 'PhotoSweep-Phase24-' + [guid]::NewGuid().ToString('N').Substring(0,10)
+$label = 'PhotoSweep-Phase26-' + [guid]::NewGuid().ToString('N').Substring(0,10)
 if ($ResumeBaseline) {
     if (!$legacy) { throw 'Only an isolated baseline can resume' }
     $label = $ResumeBaseline
@@ -237,8 +240,8 @@ if ($Mode -ne 'Fresh') {
         Move-Item -LiteralPath $message -Destination (Join-Path $root 'saved-message.txt')
     }
     $guide = Join-Path $target 'MIGRATION.md'
-    if ($prior -eq '0.8.4') {
-        # The registered 0.8.4 payload owns this exact file. Test refusals
+    if ($ownsGuide) {
+        # The registered payload owns this exact file. Test refusals
         # against the temporary installation only, then restore a plain copy.
         $savedGuide = Join-Path $root 'original-guide.md'
         Move-Item -LiteralPath $guide -Destination $savedGuide
@@ -253,7 +256,7 @@ if ($Mode -ne 'Fresh') {
     Invoke-PhaseCheck $file $options -Refusal 'guide_conflict'
     if ((Get-FileHash -LiteralPath $guide).Hash -ne $guideHash) { throw 'Existing guide overwritten' }
     Move-Item -LiteralPath $guide -Destination (Join-Path $root 'preserved-guide.md')
-    if ($prior -eq '0.8.4') {
+    if ($ownsGuide) {
         Copy-Item -LiteralPath $savedGuide -Destination $guide
         Confirm-PreviousPayload $suffix
     }

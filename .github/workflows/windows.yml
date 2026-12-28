@@ -43,7 +43,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           [xml]$results = Get-Content -LiteralPath $report -Raw
           $count = $results.SelectNodes('//testcase').Count
-          if ($count -lt 126 -or $results.SelectNodes('//skipped').Count) {
+          if ($count -lt 137 -or $results.SelectNodes('//skipped').Count) {
             throw 'Windows CI must run the complete test suite without skips'
           }
           Write-Output "Verified $count tests with zero skips"

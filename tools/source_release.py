@@ -23,7 +23,7 @@ ALLOWED = re.compile(
     r"|tools/(?:installer-validation\.yml|(?:audit_bundle|benchmark|fetch_validation|freeze|launcher|online|"
     r"pilot|preflight|scan_installer|source_release|train_classifier|trial_data|wheel_audit)\.py|test-(?:installer|online)\.ps1|"
     r"(?:build|verify-signature|hosted_validation)\.ps1|(?:installer|online)\.iss|"
-    r"upgrade-08[01234]\.txt|windows-runtime\.txt|release-requirements\.txt)"
+    r"upgrade-08[012345]\.txt|windows-runtime\.txt|release-requirements\.txt)"
     r"|\.github/(?:workflows/windows\.yml|ISSUE_TEMPLATE/(?:bug|feature)\.md|PULL_REQUEST_TEMPLATE\.md))"
 )
 
@@ -63,7 +63,7 @@ def source_paths():
     required = DOCUMENTS | {
         "LICENSE", "pyproject.toml", "src/photosweep/layout.onnx", "tools/train_classifier.py",
         "tools/upgrade-080.txt", "tools/upgrade-081.txt", "tools/upgrade-082.txt", "tools/upgrade-083.txt",
-        "tools/upgrade-084.txt", "tools/release-requirements.txt",
+        "tools/upgrade-084.txt", "tools/upgrade-085.txt", "tools/release-requirements.txt",
     }
     if not required.issubset(names):
         raise ValueError(f"Missing files: {sorted(required.difference(names))}")
