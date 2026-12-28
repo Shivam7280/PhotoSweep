@@ -1,5 +1,11 @@
 # Progress
 
+## Acceptance fixes for 1.0.0
+
+- Added a bounded OCR retry with cancellation checks and regression tests. Only a smaller in-memory preview is used for the second attempt.
+- Isolated the Windows packaging search path. A real build replay rejected unrelated DLL sources. An isolated application freeze passed origin checks and the offscreen self-test. The existing private installation and its setup were left unchanged.
+- Completed the private native component review with a hold on distribution. See [the findings](NATIVE.md). Clean client Windows trials, trusted production signing, real migration acceptance and publication approval are pending. The public Windows check requires at least 153 tests with zero skips.
+
 ## 1.0.0 standalone candidate · private testing
 
 - Added IANA camera clocks for naive dates, single conversion of explicit instants, daylight-saving conflict checks and seekable large-video metadata reads. Improved document precision on synthetic textured and highly coloured scenes. Image review remains advisory.

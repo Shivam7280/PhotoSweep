@@ -2,6 +2,9 @@
 
 ## 1.0.0 · Private candidate
 
+- Retry OCR once on a reduced preview after a timeout. Keep cancellation and issue reporting active.
+- Isolate the Windows build search path and reject unexpected or modified native inputs before packaging.
+
 - Interpret local filenames and offset-free dates in a selected IANA zone. Keep explicit offsets and UTC instants intact. Report ambiguous daylight-saving times.
 - Use seekable reads for large video headers and reduce document suggestions on text-like noise in personal photos.
 - Add optional missing-date repair and independent verification for eligible JPEG and QuickTime-family copies. Keep default exports byte-identical.

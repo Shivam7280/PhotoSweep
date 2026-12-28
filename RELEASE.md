@@ -25,12 +25,12 @@ Review the contents of `dist/public-source/PhotoSweep-1.0.0-source.zip` and its 
 
 - [ ] Review the candidate commit and archive contents before pushing. Keep the license at GPL-3.0-only.
 - [ ] Confirm the intended repository and owner. Enable private vulnerability reporting. Check the issue forms and contribution guidance.
-- [ ] For the next source release, verify all 150 tests pass without skips on the release commit and the matching tag, including English OCR. The published v0.8.6 source tag ran 126 tests. Rebuild source artifacts from that same commit.
+- [ ] For the next source release, verify all 153 tests pass without skips on the release commit and the matching tag, including English OCR. The published v0.8.6 source tag ran 126 tests. Rebuild source artifacts from that same commit.
 - [ ] Obtain explicit approval before pushing, tagging or publishing. Use the two reviewed source assets only. Verify downloads and SHA-256 after publication.
 
 ## Standalone Windows x64 candidate
 
-Use the reviewed source ZIP in an empty private build directory outside any checkout or sync root. Use a dedicated 64-bit Python 3.12 environment with the pinned release dependencies and installed project. Supply a verified Inno Setup compiler and a self-contained Tesseract directory with English trained data, dependency DLLs and independently reviewed SHA-256 inventory. See tools/freeze.py for the manifest schema. Verify the native dependencies and licensing separately.
+Use the reviewed source ZIP in an empty private build directory outside any checkout or sync root. Use a dedicated 64-bit Python 3.12 environment with the pinned release dependencies and installed project. Supply a verified Inno Setup compiler and a self-contained Tesseract directory with English trained data, dependency DLLs and independently reviewed SHA-256 inventory. See tools/freeze.py for the manifest schema. Verify the native dependencies and licensing separately. Keep the PyInstaller collection table beside the staged application. The build restricts the DLL search path, then checks each frozen native file against the recorded input below the selected environment or base Python installation. The same check precedes signing and compilation. Keep the staging tree private because PyInstaller records local paths.
 
 ~~~powershell
 .\tools\build.ps1 -Compiler $compiler -Python $python -Ocr $ocr -OcrManifest $ocrManifest

@@ -105,7 +105,24 @@ def detect(items, cancelled, progress):
                 text = None
                 if binary:
                     try:
-                        text = recognize(binary, cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY), check)
+                        gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+                        try:
+                            text = recognize(binary, gray, check)
+                        except TimeoutError:
+                            # Dense textures can overwhelm sparse-text recognition.
+                            # Retry once without changing the quality or preview image.
+                            check()
+                            height, width = gray.shape
+                            if max(height, width) <= 750:
+                                raise
+                            scale = 750 / max(height, width)
+                            small = cv2.resize(gray, (max(1, round(width * scale)),
+                                                     max(1, round(height * scale))),
+                                               interpolation=cv2.INTER_AREA)
+                            text = recognize(binary, small, check)
+                            note = "Some OCR checks used smaller previews after a timeout."
+                            if note not in report.warnings:
+                                report.warnings.append(note)
                     except (OSError, TimeoutError, ValueError) as exc:
                         report.issues.append(f"OCR failed ({type(exc).__name__}) · {item.path}")
                 check()

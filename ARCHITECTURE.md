@@ -92,6 +92,6 @@ The last successful export roots stay in memory until the next successful export
 
 ## Standalone application and capture tags
 
-The x64 package carries Python, zoneinfo data and a local Tesseract process with English data. The frozen metadata path uses Pillow and PyAV. Large videos use a seekable stream so that atoms near the end can be read. The document classifier checks image and text evidence in addition to the ONNX score. Suggestions never remove media.
+The x64 package carries Python, zoneinfo data and a local Tesseract process with English data. The frozen metadata path uses Pillow and PyAV. Large videos use a seekable stream so that atoms near the end can be read. The document classifier checks image and text evidence in addition to the ONNX score. After an OCR timeout, detection retries once at a maximum edge of 750 pixels if this reduces the input size. Cancellation stops the retry. The fallback is disclosed and the original review resolution is retained for quality measurements. Suggestions never remove media.
 
 By default the export writer streams unchanged bytes into new files. A separate opt-in uses capture.py to plan small header changes for eligible JPEG and QuickTime-family copies. Only an unambiguous or explicitly reviewed instant qualifies. An unsupported layout keeps the original bytes. The writer hashes the source and resulting output separately, reopens the output to check the embedded time, and records the result in the private manifest. Rechecking uses the recorded output hash. No source is opened for writing.

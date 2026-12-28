@@ -1,5 +1,15 @@
 # Windows dependency evidence
 
+## Standalone 1.0.0 candidate
+
+**Distribution decision — hold the Windows binary.** The original private build pulled native dependencies from unrelated programs on the packaging workstation. A matching hash to a local DLL establishes its origin only. The current source limits the PyInstaller search path, checks the collection table before the first self-test and repeats this check before signing or compiling. It requires the same Python environment for freezing and packaging. The separate OCR payload uses its own approved hash list. These checks do not validate licensing, static dependencies, completeness of notices or final artifact provenance.
+
+- The AV codec library imports x264 and x265. The OpenCV FFmpeg plugin matches the upstream digest discussed below. Require the exact corresponding source, patches and build materials or use reviewed replacement builds. Follow [FFmpeg guidance](https://ffmpeg.org/legal.html) and the applicable [GPL terms](https://www.gnu.org/licenses/gpl-3.0.en.html#section6).
+- The shipped Qt plugins include [Qt Virtual Keyboard](https://doc.qt.io/qt-6/qtvirtualkeyboard-index.html), whose open-source license is GPLv3. A PySide package notice cannot establish the license of every Qt module. Review Qt PDF, plugins, third-party credits and corresponding source for the exact binaries. Preserve applicable [Qt replacement rights](https://www.qt.io/development/open-source-lgpl-obligations).
+- The English OCR worker imports libtiff, which imports [JBIG-KIT](https://www.cl.cam.ac.uk/~mgk25/jbigkit/). Review the precise linked build and compatible terms separately from the [engine](https://github.com/tesseract-ocr/tesseract/blob/5.4.0/LICENSE) and [trained data](https://github.com/tesseract-ocr/tessdata/blob/main/LICENSE). Include notices and required source for the complete transitive dependency set. Hash lists alone are insufficient.
+- Verify the actual source and terms of [Microsoft runtime files](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files), compiler support libraries, scientific wheels, interpreter, bootloader, bundled data and installer engine. Retain attribution and review each changed binary after rebuilding. Only reviewed source and recipes belong in a source-only archive.
+
+
 ## 0.8.1 application-only installer
 
 The original automatic retrieval path is retired. Setup no longer includes the package lock or provisioner. It neither fetches nor embeds the reviewed wheels. Fresh installation checks a user-managed interpreter. Upgrading the private 0.8.0 Python edition uses its existing installed runtime. Review [the current scope](THIRD_PARTY.md) separately from the historical build below. Do not distribute the frozen or original online installer.

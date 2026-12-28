@@ -8,12 +8,15 @@ import sys
 from importlib import metadata
 from pathlib import Path
 
-import PyInstaller.__main__
+from audit_bundle import isolated_search_path, verify_native_inputs
 
 ROOT = Path(__file__).resolve().parents[1]
 os.chdir(ROOT)
 if sys.platform != "win32" or sys.version_info[:2] != (3, 12):
     raise SystemExit("Build with Python 3.12 on Windows.")
+
+os.environ["PATH"] = isolated_search_path(sys.prefix, sys.base_prefix)
+import PyInstaller.__main__
 
 PyInstaller.__main__.run([
     "--onedir", "--windowed", "--noupx", "--name", "PhotoSweep",
@@ -26,6 +29,7 @@ PyInstaller.__main__.run([
     "tools/launcher.py",
 ])
 
+verify_native_inputs(ROOT)
 out = ROOT / "build/candidate/PhotoSweep"
 shutil.copyfile("LICENSE", out / "LICENSE.txt")
 notices = out / "notices"

@@ -131,3 +131,44 @@ def test_review_window(tmp_path, mixed):
     wait_scan(app, w)
     assert not panel.report.findings
     w.close()
+
+
+def test_ocr_retry_after_timeout_is_bounded(tmp_path, monkeypatch):
+    source = tmp_path / "sample.jpg"
+    Image.new("RGB", (1600, 960), "navy").save(source)
+    before = snapshot(tmp_path)
+    items = scan(tmp_path, lambda: False, lambda n: None).items
+    monkeypatch.setattr(detection, "executable", lambda: "synthetic")
+    calls = []
+
+    def retry(binary, gray, check):
+        calls.append(gray.shape)
+        if len(calls) != 2:
+            raise TimeoutError
+        return TextStats()
+
+    monkeypatch.setattr(detection, "recognize", retry)
+    result = run(items)
+    assert calls == [(900, 1500), (450, 750)]
+    assert result.processed == 1 and not result.issues
+    assert len(result.warnings) == 1 and "smaller" in result.warnings[0]
+    result = run(items)
+    assert len(calls) == 4 and len(result.issues) == 1
+    assert "TimeoutError" in result.issues[0]
+    assert snapshot(tmp_path) == before
+
+
+def test_cancel_between_ocr_attempts(tmp_path, monkeypatch):
+    Image.new("RGB", (1200, 800), "gray").save(tmp_path / "sample.jpg")
+    items = scan(tmp_path, lambda: False, lambda n: None).items
+    monkeypatch.setattr(detection, "executable", lambda: "synthetic")
+    calls = []
+
+    def timeout(*args):
+        calls.append(1)
+        raise TimeoutError
+
+    monkeypatch.setattr(detection, "recognize", timeout)
+    with pytest.raises(Cancelled):
+        detection.detect(items, lambda: bool(calls), lambda msg: None)
+    assert calls == [1]

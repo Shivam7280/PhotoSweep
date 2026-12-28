@@ -72,7 +72,7 @@ The app compares one representative per exact group. Visual review stops at 5,00
 
 ## Review screenshots, documents and quality
 
-1. Scan a folder or import one or more Takeout sources. Open **Image review** and choose **Check images**. This checks photos across the full current inventory, including ZIP members. Videos are excluded. OCR can take time on large libraries.
+1. Scan a folder or import one or more Takeout sources. Open **Image review** and choose **Check images**. This checks photos across the full current inventory, including ZIP members. Videos are excluded. OCR can take time on large libraries. If recognition times out on a large image, the current source retries once using a smaller in-memory preview. The image review summary identifies this fallback. Check **Read issues** for unresolved failures.
 2. Choose **Screenshot**, **Document** or **Quality** to filter suggestions. Select an image for a preview, dimensions, source, OCR counts and detection reasons. Categories can overlap. A model score describes the classifier output and is not a measured probability of correctness.
 3. Use **Dismiss suggestion** to hide an image from all active categories. Select **Dismissed** and **Restore suggestion** to bring it back. Totals describe the original run. A new completed check, scan or import resets decisions. Cancellation preserves the previous review.
 4. Check **Read issues** for unsupported formats, unreadable files or OCR errors. If Tesseract is missing, PhotoSweep warns you and runs filename and quality checks only. If English data is missing or OCR times out, the affected images still receive those checks.

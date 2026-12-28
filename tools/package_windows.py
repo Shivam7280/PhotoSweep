@@ -7,12 +7,14 @@ from tempfile import TemporaryDirectory
 
 from online import (PROFILE, ROOT, VERSION, check_engine, check_store, signing_options,
                     store_settings, verify_signature)
+from audit_bundle import verify_native_inputs
 from source_release import check_output
 
 
 def compile_setup(compiler, profile=None):
     compiler = compiler.resolve(strict=True)
     check_engine(compiler)
+    verify_native_inputs(ROOT)
     app = ROOT / "build/candidate/PhotoSweep/PhotoSweep.exe"
     if app.resolve() != app or app.stat().st_nlink != 1:
         raise ValueError("Linked application executable")

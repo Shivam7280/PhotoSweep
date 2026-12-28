@@ -4,6 +4,8 @@
 
 ## Changes
 
+- On a timeout, the source version can retry English OCR with a smaller image in memory. The original private installer predates this fix and the stricter packaging checks.
+
 - Select the camera time zone before recovery. Explicit UTC and offset-aware timestamps retain their instant. Review conflicts and daylight-saving gaps.
 - Large videos use a seekable metadata reader. Image classification requires stronger evidence for documents.
 - Default copies remain byte-identical. The optional **Fill missing dates** control writes missing metadata on supported new JPEG and video copies. It never overwrites source files or replaces existing metadata.

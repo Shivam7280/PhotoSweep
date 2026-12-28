@@ -432,7 +432,7 @@ def test_public_release_excludes_private_inputs(monkeypatch):
     workflow = (ROOT / ".github/workflows/windows.yml").read_text("utf-8")
     assert "contents: read" in workflow and "python tools/source_release.py" in workflow
     assert "'eng' -notin $langs" in workflow and "Tesseract checksum mismatch" in workflow
-    assert "$count -lt 150" in workflow and "SelectNodes('//skipped')" in workflow
+    assert "$count -lt 153" in workflow and "SelectNodes('//skipped')" in workflow
     for marker in ("contents: write", "upload-artifact", "fetch_validation", "hosted_validation", "GH_TOKEN"):
         assert marker not in workflow
 
@@ -475,3 +475,41 @@ def test_source_archive_round_trip(tmp_path, monkeypatch):
         assert [(n, z.read(n)) for n in z.namelist()] == [(f"{release.PREFIX}/{n}", b) for n, b in files]
     release.build(tmp_path)
     assert archive.read_bytes() == data
+
+
+def test_native_provenance_and_inventory(tmp_path, monkeypatch):
+    import pytest
+    monkeypatch.syspath_prepend(str(ROOT / "tools"))
+    from audit_bundle import isolated_search_path, verify_native_inputs
+
+    build = tmp_path / "build"
+    table = build / "frozen/PhotoSweep/COLLECT-00.toc"
+    output = build / "candidate/PhotoSweep/_internal"
+    for path in (table.parent, output, tmp_path / "runtime", tmp_path / "other"):
+        path.mkdir(parents=True)
+    runtime = tmp_path / "runtime"
+    src = runtime / "codec.dll"
+    other = tmp_path / "other/codec.dll"
+    target = output / "codec.dll"
+    for file in (src, other, target):
+        file.write_bytes(b"generated")
+
+    def check(source):
+        table.write_text(repr(([(target.name, str(source), "BINARY")],)), "utf-8")
+        return verify_native_inputs(tmp_path, runtime, runtime)
+
+    monkeypatch.setenv("PATH", str(other.parent))
+    monkeypatch.setenv("SystemRoot", str(tmp_path / "windows"))
+    assert str(other.parent) not in isolated_search_path(runtime, runtime)
+    assert check(src) == 1
+    with pytest.raises(ValueError, match="Unapproved native origins"):
+        check(other)
+    with pytest.raises(ValueError, match="Unapproved native origins"):
+        check(runtime / "../other/codec.dll")
+    target.write_bytes(b"altered")
+    with pytest.raises(ValueError, match="Changed native payload"):
+        check(src)
+    target.write_bytes(src.read_bytes())
+    (output / "extra.pyd").write_bytes(b"unlisted")
+    with pytest.raises(ValueError, match="Native inventory"):
+        check(src)
